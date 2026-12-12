@@ -1,4 +1,5 @@
 discourse_vetter:
+  # General
   vetter_enabled:
     default: false
     client: false
@@ -14,75 +15,93 @@ discourse_vetter:
     list_type: simple
     client: false
 
-  vetter_abuseipdb_enabled:
-    default: true
-    client: false
+  # AbuseIPDB
   vetter_abuseipdb_api_key:
     default: ""
     secret: true
     client: false
-  vetter_abuseipdb_screen_threshold:
+    area: "vetter_abuseipdb"
+  vetter_abuseipdb_review_score:
     default: 10
     min: 1
     max: 100
     client: false
-  vetter_abuseipdb_block_threshold:
+    area: "vetter_abuseipdb"
+  vetter_abuseipdb_silence_score:
     default: 75
     min: 1
     max: 100
     client: false
+    area: "vetter_abuseipdb"
   vetter_abuseipdb_max_age_days:
     default: 90
     min: 1
     max: 365
     client: false
+    area: "vetter_abuseipdb"
   vetter_abuseipdb_cache_hours:
     default: 24
     min: 0
     max: 168
     client: false
-  vetter_abuseipdb_report_blocked_ips:
-    default: false
-    client: false
-  vetter_abuseipdb_report_categories:
-    default: "10|12"
-    type: list
-    list_type: simple
-    client: false
-  vetter_abuseipdb_report_comment:
-    default: "Forum spam account, blocked by staff."
-    client: false
+    area: "vetter_abuseipdb"
 
+  # StopForumSpam
   vetter_stopforumspam_enabled:
     default: false
     client: false
+    area: "vetter_stopforumspam"
   vetter_stopforumspam_check_email:
     default: true
     client: false
+    area: "vetter_stopforumspam"
   vetter_stopforumspam_check_ip:
     default: true
     client: false
-  vetter_stopforumspam_screen_threshold:
+    area: "vetter_stopforumspam"
+  vetter_stopforumspam_review_confidence:
     default: 25
     min: 1
     max: 100
     client: false
-  vetter_stopforumspam_block_threshold:
+    area: "vetter_stopforumspam"
+  vetter_stopforumspam_silence_confidence:
     default: 75
     min: 1
     max: 100
     client: false
+    area: "vetter_stopforumspam"
 
+  # IP lists
   vetter_blocklists_enabled:
     default: false
     client: false
-  vetter_blocklist_urls:
+    area: "vetter_blocklists"
+  vetter_silence_blocklist_urls:
     default: "https://www.spamhaus.org/drop/drop_v4.json|https://www.spamhaus.org/drop/drop_v6.json"
     type: list
     list_type: simple
     client: false
-  vetter_screen_blocklist_urls:
+    area: "vetter_blocklists"
+  vetter_review_blocklist_urls:
     default: ""
     type: list
     list_type: simple
     client: false
+    area: "vetter_blocklists"
+
+  # Reporting to AbuseIPDB
+  vetter_report_blocked_ips:
+    default: false
+    client: false
+    area: "vetter_reporting"
+  vetter_report_categories:
+    default: "10|12"
+    type: list
+    list_type: simple
+    client: false
+    area: "vetter_reporting"
+  vetter_report_comment:
+    default: "Forum spam account, blocked by staff."
+    client: false
+    area: "vetter_reporting"

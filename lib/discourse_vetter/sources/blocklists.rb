@@ -29,11 +29,11 @@ module ::DiscourseVetter
           SiteSetting.vetter_blocklists_enabled && urls.any?
         end
 
-        # All configured lists, block tier first: { url => :block | :screen }.
+        # All configured lists, block tier first: { url => :silence | :review }.
         def lists
           result = {}
-          split(SiteSetting.vetter_blocklist_urls).each { |url| result[url] = :block }
-          split(SiteSetting.vetter_screen_blocklist_urls).each { |url| result[url] ||= :screen }
+          split(SiteSetting.vetter_silence_blocklist_urls).each { |url| result[url] = :silence }
+          split(SiteSetting.vetter_review_blocklist_urls).each { |url| result[url] ||= :review }
           result
         end
 

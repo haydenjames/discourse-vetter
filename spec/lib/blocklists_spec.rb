@@ -45,7 +45,7 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
     before do
       SiteSetting.vetter_enabled = true
       SiteSetting.vetter_blocklists_enabled = true
-      SiteSetting.vetter_blocklist_urls = "https://user:secret@lists.example.com/raw"
+      SiteSetting.vetter_silence_blocklist_urls = "https://user:secret@lists.example.com/raw"
     end
 
     it "matches IPv4 and IPv6 entries" do
@@ -124,12 +124,12 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
     end
 
     it "refuses non-http URLs" do
-      SiteSetting.vetter_blocklist_urls = "file:///etc/passwd"
+      SiteSetting.vetter_silence_blocklist_urls = "file:///etc/passwd"
       expect(described_class.refresh!.values).to eq([nil])
     end
 
     it "refuses URLs that resolve to internal addresses" do
-      SiteSetting.vetter_blocklist_urls = "http://metadata.internal/list"
+      SiteSetting.vetter_silence_blocklist_urls = "http://metadata.internal/list"
       FinalDestination::SSRFDetector.stubs(:lookup_and_filter_ips).raises(
         FinalDestination::SSRFDetector::DisallowedIpError,
         "disallowed",
@@ -143,8 +143,8 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
     before do
       SiteSetting.vetter_enabled = true
       SiteSetting.vetter_blocklists_enabled = true
-      SiteSetting.vetter_blocklist_urls = "https://lists.example.com/drop"
-      SiteSetting.vetter_screen_blocklist_urls = "https://lists.example.com/broad"
+      SiteSetting.vetter_silence_blocklist_urls = "https://lists.example.com/drop"
+      SiteSetting.vetter_review_blocklist_urls = "https://lists.example.com/broad"
       stub_request(:get, "https://lists.example.com/drop").to_return(
         status: 200,
         body: "198.51.100.0/24\n",
@@ -157,11 +157,11 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
     end
 
     it "prefers the block tier when an IP is on both kinds of list" do
-      expect(described_class.new.vet("198.51.100.1").tier).to eq(:block)
+      expect(described_class.new.vet("198.51.100.1").tier).to eq(:silence)
     end
 
     it "uses the screen tier for IPs only on screen-tier lists" do
-      expect(described_class.new.vet("192.0.2.1").tier).to eq(:screen)
+      expect(described_class.new.vet("192.0.2.1").tier).to eq(:review)
     end
   end
 

@@ -2,6 +2,17 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.4.0] - 2026-12-12
+
+### Changed
+- **Clearer admin page.** Settings are grouped into tabs on Admin → Plugins → Vetter: AbuseIPDB, StopForumSpam, IP lists and Reporting (the Settings tab still lists everything).
+- Tiers are now called **review** (review queue only) and **silence** (silence + review queue), matching Discourse's own terms.
+- Plain-language setting descriptions.
+- AbuseIPDB is on whenever an API key is set; the separate on/off switch is gone.
+
+### Upgrading from 0.3.0
+- Settings are renamed and **existing values are carried over automatically** by a migration (for example `vetter_abuseipdb_screen_threshold` → `vetter_abuseipdb_review_score`, `vetter_blocklist_urls` → `vetter_silence_blocklist_urls`, `vetter_abuseipdb_report_blocked_ips` → `vetter_report_blocked_ips`). If AbuseIPDB had been switched off, its key is removed so it stays off.
+
 ## [0.3.0] - 2026-12-12
 
 ### Changed

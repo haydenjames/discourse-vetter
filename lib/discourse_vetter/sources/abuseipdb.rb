@@ -21,14 +21,14 @@ module ::DiscourseVetter
         )
 
       def self.enabled?
-        SiteSetting.vetter_abuseipdb_enabled && SiteSetting.vetter_abuseipdb_api_key.present?
+        SiteSetting.vetter_abuseipdb_api_key.present?
       end
 
       def initialize(api_key = SiteSetting.vetter_abuseipdb_api_key)
         @api_key = api_key
       end
 
-      # Returns a Match (screen or block tier) or nil.
+      # Returns a Match (review or silence tier) or nil.
       def vet(ip)
         match_for(check(ip))
       end
@@ -39,8 +39,8 @@ module ::DiscourseVetter
         tier =
           ::DiscourseVetter.tier_for(
             result.score,
-            screen: SiteSetting.vetter_abuseipdb_screen_threshold,
-            block: SiteSetting.vetter_abuseipdb_block_threshold,
+            review: SiteSetting.vetter_abuseipdb_review_score,
+            silence: SiteSetting.vetter_abuseipdb_silence_score,
           )
         return nil if tier.nil?
 

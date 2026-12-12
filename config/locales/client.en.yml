@@ -4,3 +4,9 @@ en:
       site_settings:
         categories:
           discourse_vetter: "Vetter"
+      vetter:
+        title: "Vetter"
+        abuseipdb: "AbuseIPDB"
+        stopforumspam: "StopForumSpam"
+        blocklists: "IP lists"
+        reporting: "Reporting"

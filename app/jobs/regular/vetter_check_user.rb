@@ -44,13 +44,13 @@ module ::Jobs
 
       return if matches.empty?
 
-      tier = matches.any?(&:block?) ? :block : :screen
+      tier = matches.any?(&:silence?) ? :silence : :review
 
       outcome =
         if SiteSetting.vetter_dry_run
-          "dry run: would #{tier == :block ? "silence and queue for review" : "queue for review"}"
-        elsif tier == :block
-          silenced = silence(user, matches.select(&:block?))
+          "dry run: would #{tier == :silence ? "silence and queue for review" : "queue for review"}"
+        elsif tier == :silence
+          silenced = silence(user, matches.select(&:silence?))
           queue_for_review(user, :vetter_flagged)
           silenced ? "silenced and queued for review" : "queued for review (already silenced)"
         else

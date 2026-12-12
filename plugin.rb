@@ -2,12 +2,18 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.3.0
+# version: 0.4.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
 
 enabled_site_setting :vetter_enabled
+
+# Settings are grouped into tabs on the plugin's admin page.
+%w[vetter_abuseipdb vetter_stopforumspam vetter_blocklists vetter_reporting].each do |area|
+  register_site_setting_area(area)
+end
+add_admin_route "admin.vetter.title", "discourse-vetter", use_new_show_route: true
 
 module ::DiscourseVetter
   PLUGIN_NAME = "discourse-vetter"
@@ -23,6 +29,18 @@ after_initialize do
   require_relative "app/jobs/regular/vetter_report_ip"
   require_relative "app/jobs/regular/vetter_refresh_blocklists"
   require_relative "app/jobs/scheduled/vetter_refresh_blocklists_daily"
+
+  # Let the admin tabs load directly and survive a page refresh.
+  Discourse::Application.routes.append do
+    scope "/admin/plugins", constraints: AdminConstraint.new do
+      get "/:plugin_id/:vetter_tab" => "admin/plugins#show",
+          :constraints => {
+            plugin_id: /discourse-vetter/,
+            vetter_tab: /abuseipdb|stopforumspam|ip-lists|reporting/,
+          },
+          :format => false
+    end
+  end
 
   register_user_custom_field_type("vetter_abuseipdb_score", :integer)
   register_user_custom_field_type("vetter_matches", :string)
@@ -48,7 +66,7 @@ after_initialize do
 
   # "Delete spammer" (and manual IP blocks) create a blocked screened IP. Report it.
   add_model_callback(:screened_ip_address, :after_create_commit) do
-    next unless SiteSetting.vetter_enabled && SiteSetting.vetter_abuseipdb_report_blocked_ips
+    next unless SiteSetting.vetter_enabled && SiteSetting.vetter_report_blocked_ips
     next if SiteSetting.vetter_abuseipdb_api_key.blank?
     next unless action_type == ScreenedIpAddress.actions[:block]
 
@@ -62,7 +80,7 @@ after_initialize do
 
   # Download blocklists right away when the list of URLs changes.
   on(:site_setting_changed) do |name, _old, _new|
-    watched = %w[vetter_blocklist_urls vetter_screen_blocklist_urls vetter_blocklists_enabled]
+    watched = %w[vetter_silence_blocklist_urls vetter_review_blocklist_urls vetter_blocklists_enabled]
     next if watched.exclude?(name.to_s)
     next unless SiteSetting.vetter_enabled && SiteSetting.vetter_blocklists_enabled
 

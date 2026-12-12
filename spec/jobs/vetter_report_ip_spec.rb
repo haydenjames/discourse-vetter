@@ -4,7 +4,7 @@ RSpec.describe Jobs::VetterReportIp do
   before do
     SiteSetting.vetter_enabled = true
     SiteSetting.vetter_abuseipdb_api_key = "test-key"
-    SiteSetting.vetter_abuseipdb_report_blocked_ips = true
+    SiteSetting.vetter_report_blocked_ips = true
   end
 
   let(:report_url) { "https://api.abuseipdb.com/api/v2/report" }
@@ -39,7 +39,7 @@ RSpec.describe Jobs::VetterReportIp do
   end
 
   it "does nothing when reporting is off" do
-    SiteSetting.vetter_abuseipdb_report_blocked_ips = false
+    SiteSetting.vetter_report_blocked_ips = false
     described_class.new.execute(ip: "203.0.113.9")
     expect(a_request(:post, report_url)).not_to have_been_made
   end

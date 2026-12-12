@@ -5,7 +5,7 @@ module ::Jobs
     sidekiq_options retry: false
 
     def execute(args)
-      return unless SiteSetting.vetter_enabled && SiteSetting.vetter_abuseipdb_report_blocked_ips
+      return unless SiteSetting.vetter_enabled && SiteSetting.vetter_report_blocked_ips
       return if SiteSetting.vetter_abuseipdb_api_key.blank?
 
       ip = args[:ip].to_s
@@ -13,7 +13,7 @@ module ::Jobs
 
       categories =
         SiteSetting
-          .vetter_abuseipdb_report_categories
+          .vetter_report_categories
           .split("|")
           .map(&:strip)
           .select { |c| c =~ /\A\d+\z/ }
@@ -23,7 +23,7 @@ module ::Jobs
         ::DiscourseVetter::Sources::Abuseipdb.new.report(
           ip,
           categories: categories,
-          comment: SiteSetting.vetter_abuseipdb_report_comment.to_s.truncate(1024),
+          comment: SiteSetting.vetter_report_comment.to_s.truncate(1024),
         )
 
       if reported

@@ -12,8 +12,8 @@ RSpec.describe Jobs::VetterCheckUser do
     SiteSetting.vetter_enabled = true
     SiteSetting.vetter_abuseipdb_api_key = "test-key"
     SiteSetting.vetter_dry_run = false
-    SiteSetting.vetter_abuseipdb_screen_threshold = 10
-    SiteSetting.vetter_abuseipdb_block_threshold = 75
+    SiteSetting.vetter_abuseipdb_review_score = 10
+    SiteSetting.vetter_abuseipdb_silence_score = 75
     SiteSetting.vetter_abuseipdb_cache_hours = 0
   end
 
@@ -74,7 +74,7 @@ RSpec.describe Jobs::VetterCheckUser do
       reviewable = ReviewableUser.find_by(target: user)
       expect(reviewable.reviewable_scores.first.reason).to eq("vetter_screened")
       expect(user.reload.silenced?).to eq(false)
-      expect(last_log.details).to include("tier: screen").and include("outcome: queued for review")
+      expect(last_log.details).to include("tier: review").and include("outcome: queued for review")
     end
 
     it "blocks (silence and review queue) at the block threshold" do
@@ -90,7 +90,7 @@ RSpec.describe Jobs::VetterCheckUser do
       SiteSetting.vetter_dry_run = true
       stub_abuseipdb(score: 90)
       described_class.new.execute(user_id: user.id)
-      expect(last_log.details).to include("AbuseIPDB (block): score 90%").and include(
+      expect(last_log.details).to include("AbuseIPDB (silence): score 90%").and include(
               "dry run: would silence and queue for review",
             )
       expect(user.reload.silenced?).to eq(false)
@@ -169,7 +169,7 @@ RSpec.describe Jobs::VetterCheckUser do
 
   describe "StopForumSpam" do
     before do
-      SiteSetting.vetter_abuseipdb_enabled = false
+      SiteSetting.vetter_abuseipdb_api_key = ""
       SiteSetting.vetter_stopforumspam_enabled = true
     end
 
@@ -177,7 +177,7 @@ RSpec.describe Jobs::VetterCheckUser do
       stub_sfs(email_confidence: 95.5)
       described_class.new.execute(user_id: user.id)
       expect(last_log.details).to include(
-        "StopForumSpam (block): email listed 14 times, confidence 96%",
+        "StopForumSpam (silence): email listed 14 times, confidence 96%",
       )
       expect(
         a_request(:get, sfs_url).with(
@@ -196,14 +196,14 @@ RSpec.describe Jobs::VetterCheckUser do
     it "screens between the StopForumSpam thresholds" do
       stub_sfs(ip_confidence: 50)
       described_class.new.execute(user_id: user.id)
-      expect(last_log.details).to include("StopForumSpam (screen): IP listed 3 times")
+      expect(last_log.details).to include("StopForumSpam (review): IP listed 3 times")
       expect(user.reload.silenced?).to eq(false)
     end
 
     it "flags a listed IP" do
       stub_sfs(ip_confidence: 80)
       described_class.new.execute(user_id: user.id)
-      expect(last_log.details).to include("StopForumSpam (block): IP listed 3 times")
+      expect(last_log.details).to include("StopForumSpam (silence): IP listed 3 times")
     end
 
     it "does not send the IP when IP checks are off" do
@@ -225,9 +225,9 @@ RSpec.describe Jobs::VetterCheckUser do
   describe "blocklists" do
     before do
       DiscourseVetter::Sources::Blocklists.clear_cache!
-      SiteSetting.vetter_abuseipdb_enabled = false
+      SiteSetting.vetter_abuseipdb_api_key = ""
       SiteSetting.vetter_blocklists_enabled = true
-      SiteSetting.vetter_blocklist_urls = "https://lists.example.com/drop.txt"
+      SiteSetting.vetter_silence_blocklist_urls = "https://lists.example.com/drop.txt"
       stub_request(:get, "https://lists.example.com/drop.txt").to_return(
         status: 200,
         body: "; Spamhaus DROP\n203.0.113.0/24 ; SBL1234\n198.51.100.7\n",
@@ -238,17 +238,17 @@ RSpec.describe Jobs::VetterCheckUser do
     it "flags an IP inside a listed range" do
       described_class.new.execute(user_id: user.id)
       expect(last_log.details).to include(
-        "Blocklist (block): listed on https://lists.example.com/drop.txt",
+        "Blocklist (silence): listed on https://lists.example.com/drop.txt",
       )
       expect(user.reload.silenced?).to eq(true)
     end
 
     it "uses the screen tier for screen-tier lists" do
-      SiteSetting.vetter_blocklist_urls = ""
-      SiteSetting.vetter_screen_blocklist_urls = "https://lists.example.com/drop.txt"
+      SiteSetting.vetter_silence_blocklist_urls = ""
+      SiteSetting.vetter_review_blocklist_urls = "https://lists.example.com/drop.txt"
       DiscourseVetter::Sources::Blocklists.clear_cache!
       described_class.new.execute(user_id: user.id)
-      expect(last_log.details).to include("Blocklist (screen)")
+      expect(last_log.details).to include("Blocklist (review)")
       expect(user.reload.silenced?).to eq(false)
     end
 
@@ -265,8 +265,8 @@ RSpec.describe Jobs::VetterCheckUser do
       stub_abuseipdb(score: 20)
       stub_sfs(email_confidence: 99)
       described_class.new.execute(user_id: user.id)
-      expect(last_log.details).to include("AbuseIPDB (screen)").and include("StopForumSpam (block)")
-      expect(last_log.details).to include("tier: block")
+      expect(last_log.details).to include("AbuseIPDB (review)").and include("StopForumSpam (silence)")
+      expect(last_log.details).to include("tier: silence")
       expect(UserHistory.where(custom_type: "vetter_check").count).to eq(1)
     end
   end

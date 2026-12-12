@@ -15,7 +15,7 @@ RSpec.describe DiscourseVetter do
   it "refreshes blocklists when the URL list changes" do
     SiteSetting.vetter_blocklists_enabled = true
     expect_enqueued_with(job: :vetter_refresh_blocklists) do
-      SiteSetting.vetter_blocklist_urls = "https://lists.example.com/a.txt"
+      SiteSetting.vetter_silence_blocklist_urls = "https://lists.example.com/a.txt"
     end
   end
 end

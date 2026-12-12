@@ -55,8 +55,8 @@ module ::DiscourseVetter
           tier =
             ::DiscourseVetter.tier_for(
               confidence,
-              screen: SiteSetting.vetter_stopforumspam_screen_threshold,
-              block: SiteSetting.vetter_stopforumspam_block_threshold,
+              review: SiteSetting.vetter_stopforumspam_review_confidence,
+              silence: SiteSetting.vetter_stopforumspam_silence_confidence,
             )
           next if tier.nil?
 
