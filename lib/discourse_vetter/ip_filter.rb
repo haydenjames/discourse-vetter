@@ -13,6 +13,11 @@ module ::DiscourseVetter
       true
     end
 
+    # The address as it should be sent to lookup services (IPv4-mapped IPv6 → IPv4).
+    def self.normalize(ip)
+      parse(ip)&.to_s || ip.to_s
+    end
+
     def self.allowlisted?(addr)
       SiteSetting
         .vetter_ip_allowlist
@@ -29,6 +34,8 @@ module ::DiscourseVetter
     def self.parse(ip)
       return nil if ip.blank?
       addr = IPAddr.new(ip.to_s)
+      # ::ffff:1.2.3.4 (IPv4-mapped IPv6, common behind some proxies) is treated as 1.2.3.4.
+      addr = addr.native if addr.ipv6? && addr.ipv4_mapped?
       # Only single addresses are checked or reported, never ranges.
       single = addr.ipv4? ? addr.prefix == 32 : addr.prefix == 128
       single ? addr : nil

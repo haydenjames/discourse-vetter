@@ -5,8 +5,9 @@ require "ipaddr"
 module ::DiscourseVetter
   module Sources
     # Downloadable IP/CIDR blocklists (Spamhaus DROP, CrowdSec raw IP lists,
-    # FireHOL, ...). Lists are downloaded once a day and stored in Redis as
-    # numeric ranges, so sign-ups are checked locally with no API calls.
+    # FireHOL, ...). Lists are downloaded once a day, merged into sorted,
+    # non-overlapping ranges and stored in Redis. Sign-ups are checked locally
+    # with a binary search; parsed lists are cached in memory per process.
     class Blocklists
       TIMEOUT = 20
       MAX_BYTES = 20 * 1024 * 1024
@@ -14,100 +15,202 @@ module ::DiscourseVetter
       # Keep a list for 3 days, so one failed daily download doesn't empty it.
       TTL = 3.days.to_i
 
-      def self.enabled?
-        SiteSetting.vetter_blocklists_enabled && urls.any?
+      class TooLargeError < StandardError
       end
 
-      def self.urls
-        SiteSetting.vetter_blocklist_urls.split("|").map(&:strip).reject(&:blank?)
+      class DisallowedUrlError < StandardError
       end
 
-      # Download every configured list. Returns { url => entry count or nil on failure }.
-      def self.refresh!
-        urls.to_h { |url| [url, refresh_url!(url)] }
-      end
+      @cache = {}
+      @cache_mutex = Mutex.new
 
-      def self.refresh_url!(url)
-        response =
-          Excon.get(
-            url,
-            connect_timeout: TIMEOUT,
-            read_timeout: TIMEOUT,
-            write_timeout: TIMEOUT,
-            headers: {
-              "User-Agent" => "discourse-vetter",
-            },
-          )
-
-        unless response.status == 200
-          Rails.logger.warn(
-            "[discourse-vetter] blocklist #{safe(url)} returned HTTP #{response.status}",
-          )
-          return nil
+      class << self
+        def enabled?
+          SiteSetting.vetter_blocklists_enabled && urls.any?
         end
-        if response.body.bytesize > MAX_BYTES
+
+        def urls
+          SiteSetting.vetter_blocklist_urls.split("|").map(&:strip).reject(&:blank?)
+        end
+
+        # Download every configured list. Returns { url => range count or nil on failure }.
+        def refresh!
+          urls.to_h { |url| [url, refresh_url!(url)] }
+        end
+
+        def refresh_url!(url)
+          validate_url!(url)
+          body = download(url)
+          return nil if body.nil?
+
+          ranges = merge(parse(body))
+          version = SecureRandom.hex(8)
+          Discourse.redis.multi do |tx|
+            tx.setex(key(url), TTL, ranges.to_json)
+            tx.setex(version_key(url), TTL, version)
+          end
+          ranges[4].size + ranges[6].size
+        rescue TooLargeError
           Rails.logger.warn(
             "[discourse-vetter] blocklist #{safe(url)} is larger than 20 MB, skipped",
           )
-          return nil
+          nil
+        rescue DisallowedUrlError, FinalDestination::SSRFError => e
+          Rails.logger.warn("[discourse-vetter] blocklist #{safe(url)} not allowed: #{e.message}")
+          nil
+        rescue StandardError => e
+          Rails.logger.warn(
+            "[discourse-vetter] blocklist #{safe(url)} failed: #{e.class}: #{e.message}",
+          )
+          nil
         end
 
-        ranges = parse(response.body)
-        Discourse.redis.setex(key(url), TTL, ranges.to_json)
-        ranges.size
-      rescue StandardError => e
-        Rails.logger.warn(
-          "[discourse-vetter] blocklist #{safe(url)} failed: #{e.class}: #{e.message}",
-        )
-        nil
-      end
-
-      # Accepts plain text (one IP/CIDR per line, ; or # comments) and
-      # Spamhaus-style NDJSON ({"cidr": "..."} per line).
-      def self.parse(body)
-        ranges = []
-        body.each_line do |line|
-          break if ranges.size >= MAX_ENTRIES
-          line = line.strip
-          next if line.empty? || line.start_with?("#", ";", "//")
-
-          token =
-            if line.start_with?("{")
-              begin
-                obj = JSON.parse(line)
-                obj["cidr"] || obj["ip"] || obj["ip_address"]
-              rescue JSON::ParserError
-                nil
-              end
-            else
-              line.split(/[\s;,#]/, 2).first
-            end
-          next if token.blank?
-
-          begin
-            addr = IPAddr.new(token)
-          rescue IPAddr::Error
-            next
+        # Only public http(s) hosts: blocks internal addresses, cloud metadata, etc.
+        def validate_url!(url)
+          uri = URI.parse(url)
+          if %w[http https].exclude?(uri.scheme&.downcase) || uri.host.blank?
+            raise DisallowedUrlError, "only http and https URLs are allowed"
           end
-          range = addr.to_range
-          ranges << [addr.ipv4? ? 4 : 6, range.first.to_i, range.last.to_i]
+          FinalDestination::SSRFDetector.lookup_and_filter_ips(uri.host)
+        rescue URI::InvalidURIError
+          raise DisallowedUrlError, "invalid URL"
         end
-        ranges
+
+        # Streams the response and stops at MAX_BYTES instead of buffering it all first.
+        def download(url)
+          body = +""
+          response =
+            Excon.get(
+              url,
+              connect_timeout: TIMEOUT,
+              read_timeout: TIMEOUT,
+              write_timeout: TIMEOUT,
+              headers: {
+                "User-Agent" => "discourse-vetter",
+              },
+              response_block:
+                lambda do |chunk, _remaining, _total|
+                  raise TooLargeError if body.bytesize + chunk.bytesize > MAX_BYTES
+                  body << chunk
+                end,
+            )
+
+          unless response.status == 200
+            Rails.logger.warn(
+              "[discourse-vetter] blocklist #{safe(url)} returned HTTP #{response.status}",
+            )
+            return nil
+          end
+          body
+        end
+
+        # Accepts plain text (one IP/CIDR per line, ; # or // comments) and
+        # Spamhaus-style NDJSON ({"cidr": "..."} per line).
+        # Returns [[family, first_int, last_int], ...].
+        def parse(body)
+          ranges = []
+          body.each_line do |line|
+            break if ranges.size >= MAX_ENTRIES
+            line = line.strip
+            next if line.empty? || line.start_with?("#", ";", "//")
+
+            token =
+              if line.start_with?("{")
+                begin
+                  obj = JSON.parse(line)
+                  obj["cidr"] || obj["ip"] || obj["ip_address"]
+                rescue JSON::ParserError
+                  nil
+                end
+              else
+                line.split(/[\s;,#]/, 2).first
+              end
+            next if token.blank?
+
+            begin
+              addr = IPAddr.new(token)
+            rescue IPAddr::Error
+              next
+            end
+            addr = addr.native if addr.ipv6? && addr.ipv4_mapped?
+            range = addr.to_range
+            ranges << [addr.ipv4? ? 4 : 6, range.first.to_i, range.last.to_i]
+          end
+          ranges
+        end
+
+        # Sorts and merges overlapping or adjacent ranges, per address family.
+        # Returns { 4 => [[first, last], ...], 6 => [...] }.
+        def merge(ranges)
+          result = { 4 => [], 6 => [] }
+          ranges
+            .group_by(&:first)
+            .each do |family, list|
+              merged = result[family]
+              list
+                .map { |_, first, last| [first, last] }
+                .sort_by!(&:first)
+                .each do |first, last|
+                  if merged.any? && first <= merged.last[1] + 1
+                    merged.last[1] = last if last > merged.last[1]
+                  else
+                    merged << [first, last]
+                  end
+                end
+            end
+          result
+        end
+
+        # The parsed list for a URL, cached in memory until the list is refreshed.
+        def ranges_for(url)
+          version = Discourse.redis.get(version_key(url))
+          return nil if version.blank?
+
+          cached = @cache_mutex.synchronize { @cache[url] }
+          return cached[:ranges] if cached && cached[:version] == version
+
+          raw = Discourse.redis.get(key(url))
+          return nil if raw.blank?
+
+          parsed = JSON.parse(raw)
+          ranges = { 4 => parsed["4"] || [], 6 => parsed["6"] || [] }
+          @cache_mutex.synchronize { @cache[url] = { version: version, ranges: ranges } }
+          ranges
+        end
+
+        def clear_cache!
+          @cache_mutex.synchronize { @cache.clear }
+        end
+
+        def key(url)
+          "discourse-vetter:blocklist:#{Digest::SHA1.hexdigest(url)}"
+        end
+
+        def version_key(url)
+          "#{key(url)}:version"
+        end
+
+        # Hides credentials (user:password@) and query strings (?token=...) in logs.
+        def safe(url)
+          url.to_s.sub(%r{\A([a-z][a-z0-9+.-]*://)[^/@]*@}i, '\1').split(/[?#]/, 2).first
+        end
       end
 
       # Returns a Match if the IP is on any downloaded list, nil otherwise.
       def vet(ip)
         addr = IPAddr.new(ip)
+        addr = addr.native if addr.ipv6? && addr.ipv4_mapped?
         family = addr.ipv4? ? 4 : 6
         value = addr.to_i
 
         self.class.urls.each do |url|
-          raw = Discourse.redis.get(self.class.key(url))
-          next if raw.blank?
+          ranges = self.class.ranges_for(url)&.dig(family)
+          next if ranges.blank?
 
-          hit =
-            JSON.parse(raw).find { |f, first, last| f == family && value >= first && value <= last }
-          next unless hit
+          # Last range starting at or below the IP, then check its end.
+          idx = ranges.bsearch_index { |first, _| first > value }
+          candidate = idx.nil? ? ranges.last : (idx.zero? ? nil : ranges[idx - 1])
+          next unless candidate && value <= candidate[1]
 
           return Match.new(source: "Blocklist", detail: "listed on #{self.class.safe(url)}")
         end
@@ -115,15 +218,6 @@ module ::DiscourseVetter
       rescue StandardError => e
         Rails.logger.warn("[discourse-vetter] blocklist check failed: #{e.class}: #{e.message}")
         nil
-      end
-
-      def self.key(url)
-        "discourse-vetter:blocklist:#{Digest::SHA1.hexdigest(url)}"
-      end
-
-      # Hide credentials (e.g. CrowdSec raw list URLs with user:password@) in logs.
-      def self.safe(url)
-        url.to_s.sub(%r{\A([a-z][a-z0-9+.-]*://)[^/@]*@}i, '\1')
       end
     end
   end

@@ -19,7 +19,10 @@ Each source can be switched on or off. If any enabled source flags a sign-up, th
 ## What it does
 
 - **Vets every new sign-up** in a background job, so registration is never slowed down.
-- **One action for all sources:** `log`, `review` (adds the account to the review queue) or `silence`.
+- **One action for all sources:**
+  - `log`: record only. Does **not** stop anyone.
+  - `review` (recommended): silence the account and add it to the review queue, where a moderator decides. Approving it lifts the silence; rejecting it deletes the account.
+  - `silence`: silence the account without adding it to the review queue.
 - **Reports blocked IPs** to AbuseIPDB when staff use **Delete spammer** or block a single IP under Screened IPs (optional, off by default).
 - **Fails open.** If a source is down, slow or out of quota, nobody is blocked.
 - **Saves quota** by caching AbuseIPDB results (24 hours by default). Blocklists cost no API calls at all.
@@ -48,7 +51,7 @@ Then rebuild: `./launcher rebuild app`.
 2. In **Admin → Plugins → Vetter → Settings**, paste the key into `vetter abuseipdb api key` and enable `vetter enabled`.
 3. Optionally enable `vetter stopforumspam enabled` and `vetter blocklists enabled`.
 4. Leave `vetter action` on **log** for a week or two and check the staff action logs to see who would have been caught.
-5. **Then switch `vetter action` to `review` or `silence`.** In `log` mode the plugin only records high-risk sign-ups; it does not stop them.
+5. **Then switch `vetter action` to `review` (recommended) or `silence`.** In `log` mode the plugin only records high-risk sign-ups; it does not stop them.
 
 ## Reporting spammers to AbuseIPDB
 
@@ -64,7 +67,9 @@ Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comm
 
 `vetter blocklist urls` takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
 
-Supported formats: one IP or CIDR per line (with `;` or `#` comments), and Spamhaus-style NDJSON (`{"cidr": "..."}` per line). URLs with credentials, such as CrowdSec raw IP lists (`https://user:password@...`), work, and credentials are never shown in logs.
+Only public `http`/`https` URLs are allowed (internal and private addresses are refused), and downloads stop at 20 MB.
+
+Supported formats: one IP or CIDR per line (with `;`, `#` or `//` comments), and Spamhaus-style NDJSON (`{"cidr": "..."}` per line). URLs with credentials, such as CrowdSec raw IP lists (`https://user:password@...`), work, and credentials and query strings are never shown in logs.
 
 Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before enabling it.
 
@@ -73,7 +78,7 @@ Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before
 | Setting | Default | |
 |---|---|---|
 | `vetter_enabled` | off | Master switch |
-| `vetter_action` | log | `log`, `review` or `silence` |
+| `vetter_action` | log | `log` (record only), `review` (silence + review queue) or `silence` |
 | `vetter_skip_invited_users` | on | Don't vet invited users |
 | `vetter_ip_allowlist` | | IPs or CIDR ranges to never check or report |
 | `vetter_abuseipdb_enabled` | on | Use AbuseIPDB (needs a key) |
@@ -97,7 +102,7 @@ Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified web
 
 ## Privacy
 
-This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. Mention these services in your privacy policy as services you use for spam prevention.
+This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. Check results (the sign-up IP and which sources matched) are also stored locally in Discourse's staff action logs and the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
 
 ## Development
 

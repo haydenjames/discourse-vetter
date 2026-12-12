@@ -11,7 +11,7 @@ module ::Jobs
       return if user.nil? || user.staff? || user.bot? || user.staged?
       return if SiteSetting.vetter_skip_invited_users && InvitedUser.exists?(user_id: user.id)
 
-      ip = (user.registration_ip_address || user.ip_address).to_s
+      ip = ::DiscourseVetter::IpFilter.normalize(user.registration_ip_address || user.ip_address)
       ip_ok = ::DiscourseVetter::IpFilter.checkable?(ip)
 
       matches = []
@@ -45,12 +45,28 @@ module ::Jobs
       return if matches.empty?
 
       action = SiteSetting.vetter_action
-      log(user, ip, matches, action)
+      outcome =
+        case action
+        when "review"
+          silenced = silence(user, matches)
+          queue_for_review(user)
+          silenced ? "silenced and queued for review" : "queued for review (already silenced)"
+        when "silence"
+          silence(user, matches) ? "silenced" : "already silenced"
+        else
+          "logged only"
+        end
 
-      case action
-      when "review"
-        queue_for_review(user)
-      when "silence"
+      log(user, ip, matches, action, outcome)
+    end
+
+    private
+
+    # Returns true if this job silenced the user, false if they already were.
+    def silence(user, matches)
+      return false if user.silenced?
+
+      silenced =
         UserSilencer.silence(
           user,
           Discourse.system_user,
@@ -62,18 +78,22 @@ module ::Jobs
             ),
           keep_posts: true,
         )
+      if silenced
+        # Lets approving the user in the review queue lift this silence again.
+        user.custom_fields["vetter_silenced"] = true
+        user.save_custom_fields
       end
+      !!silenced
     end
 
-    private
-
-    def log(user, ip, matches, action)
+    def log(user, ip, matches, action, outcome)
       StaffActionLogger.new(Discourse.system_user).log_custom(
         "vetter_check",
         {
           username: user.username,
           ip: ip,
           action: action,
+          outcome: outcome,
           matches: matches.map(&:to_s).join(" | "),
         },
       )
@@ -93,14 +113,18 @@ module ::Jobs
           },
         )
 
-      if reviewable.created_new
-        reviewable.add_score(
-          Discourse.system_user,
-          ReviewableScore.types[:needs_approval],
-          reason: :vetter_flagged,
-          force_review: true,
-        )
-      end
+      # Always explain why, even when a review item already existed
+      # (for example when "must approve users" is on).
+      already_scored =
+        reviewable.reviewable_scores.exists?(reason: "vetter_flagged", status: :pending)
+      return if already_scored
+
+      reviewable.add_score(
+        Discourse.system_user,
+        ReviewableScore.types[:needs_approval],
+        reason: :vetter_flagged,
+        force_review: true,
+      )
     end
   end
 end

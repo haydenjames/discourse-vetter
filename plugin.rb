@@ -5,7 +5,7 @@
 # version: 0.2.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
-# required_version: 2.7.0
+# required_version: 2026.7.0
 
 enabled_site_setting :vetter_enabled
 
@@ -27,6 +27,17 @@ after_initialize do
   register_user_custom_field_type("vetter_abuseipdb_score", :integer)
   register_user_custom_field_type("vetter_matches", :string)
   register_user_custom_field_type("vetter_checked_at", :string)
+  register_user_custom_field_type("vetter_silenced", :boolean)
+
+  # In "review" mode flagged users are silenced until a moderator decides.
+  # Approving them in the review queue lifts the silence the plugin added.
+  on(:user_approved) do |user|
+    next unless user.custom_fields["vetter_silenced"]
+
+    UserSilencer.unsilence(user, Discourse.system_user) if user.silenced?
+    user.custom_fields.delete("vetter_silenced")
+    user.save_custom_fields(true)
+  end
 
   # Vet every new sign-up in the background, so registration is never slowed down.
   on(:user_created) do |user|

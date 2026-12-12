@@ -74,12 +74,61 @@ RSpec.describe Jobs::VetterCheckUser do
       expect(ReviewableUser.where(target: user)).to be_empty
     end
 
-    it "queues the user for review in review mode" do
+    it "silences and queues the user for review in review mode" do
       stub_abuseipdb(score: 90)
       SiteSetting.vetter_action = "review"
       described_class.new.execute(user_id: user.id)
       reviewable = ReviewableUser.find_by(target: user)
       expect(reviewable.reviewable_scores.first.reason).to eq("vetter_flagged")
+      expect(user.reload.silenced?).to eq(true)
+      expect(last_log.details).to include("outcome: silenced and queued for review")
+    end
+
+    it "lifts the silence when a moderator approves the user" do
+      stub_abuseipdb(score: 90)
+      SiteSetting.vetter_action = "review"
+      described_class.new.execute(user_id: user.id)
+      reviewable = ReviewableUser.find_by(target: user)
+      reviewable.perform(Fabricate(:admin), :approve_user)
+      expect(user.reload.silenced?).to eq(false)
+      expect(user.custom_fields["vetter_silenced"]).to be_blank
+    end
+
+    it "does not lift a silence it did not add" do
+      UserSilencer.silence(user, Discourse.system_user)
+      stub_abuseipdb(score: 90)
+      SiteSetting.vetter_action = "review"
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("already silenced")
+      ReviewableUser.find_by(target: user).perform(Fabricate(:admin), :approve_user)
+      expect(user.reload.silenced?).to eq(true)
+    end
+
+    it "adds its reason to an existing review item (must approve users)" do
+      SiteSetting.must_approve_users = true
+      user.update!(approved: false)
+      existing =
+        ReviewableUser.needs_review!(target: user, created_by: Discourse.system_user, payload: {})
+      existing.add_score(
+        Discourse.system_user,
+        ReviewableScore.types[:needs_approval],
+        reason: :must_approve_users,
+        force_review: true,
+      )
+      stub_abuseipdb(score: 90)
+      SiteSetting.vetter_action = "review"
+      described_class.new.execute(user_id: user.id)
+      expect(existing.reload.reviewable_scores.pluck(:reason)).to include("vetter_flagged")
+      described_class.new.execute(user_id: user.id)
+      expect(existing.reload.reviewable_scores.where(reason: "vetter_flagged").count).to eq(1)
+    end
+
+    it "logs 'already silenced' in silence mode when the user already was" do
+      UserSilencer.silence(user, Discourse.system_user)
+      stub_abuseipdb(score: 100)
+      SiteSetting.vetter_action = "silence"
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("outcome: already silenced")
     end
 
     it "silences the user in silence mode" do
@@ -174,6 +223,7 @@ RSpec.describe Jobs::VetterCheckUser do
 
   describe "blocklists" do
     before do
+      DiscourseVetter::Sources::Blocklists.clear_cache!
       SiteSetting.vetter_abuseipdb_enabled = false
       SiteSetting.vetter_blocklists_enabled = true
       SiteSetting.vetter_blocklist_urls = "https://lists.example.com/drop.txt"
@@ -222,6 +272,43 @@ RSpec.describe Jobs::VetterCheckUser do
 
     it "skips staff" do
       user.update!(moderator: true)
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+
+    it "skips invited users by default" do
+      Fabricate(:invited_user, user: user, invite: Fabricate(:invite))
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+
+    it "vets invited users when that skip is turned off" do
+      SiteSetting.vetter_skip_invited_users = false
+      Fabricate(:invited_user, user: user, invite: Fabricate(:invite))
+      stub_abuseipdb(score: 10)
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).to have_been_made.once
+    end
+
+    it "skips staged users and bots" do
+      staged = Fabricate(:staged, registration_ip_address: "203.0.113.50")
+      described_class.new.execute(user_id: staged.id)
+      described_class.new.execute(user_id: Discourse.system_user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+
+    it "falls back to the last-seen IP when there is no sign-up IP" do
+      user.update_columns(registration_ip_address: nil, ip_address: "203.0.113.77")
+      stub_abuseipdb(score: 10)
+      described_class.new.execute(user_id: user.id)
+      expect(
+        a_request(:get, abuseipdb_url).with(query: hash_including("ipAddress" => "203.0.113.77")),
+      ).to have_been_made
+    end
+
+    it "treats IPv4-mapped IPv6 addresses as IPv4" do
+      user.update_columns(registration_ip_address: "::ffff:203.0.113.50")
+      SiteSetting.vetter_ip_allowlist = "203.0.113.0/24"
       described_class.new.execute(user_id: user.id)
       expect(a_request(:get, abuseipdb_url)).not_to have_been_made
     end

@@ -1,7 +1,7 @@
 en:
   site_settings:
     vetter_enabled: "Enable discourse-vetter. New sign-ups are vetted in the background, so registration is never slowed down."
-    vetter_action: "What to do when any enabled source flags a new sign-up. 'log' only records it in the staff action logs and does NOT stop anyone: use it for a week or two to check what would be caught, then switch to 'review' (sends the account to the review queue) or 'silence' (silences the account) to actually block spammers."
+    vetter_action: "What to do when any enabled source flags a new sign-up. 'log': record only, does NOT stop anyone; use it for a week or two to check what would be caught. 'review' (recommended): silence the account and add it to the review queue, where a moderator decides; approving it lifts the silence. 'silence': silence the account without adding it to the review queue."
     vetter_skip_invited_users: "Do not vet users who joined through an invite."
     vetter_ip_allowlist: "IP addresses or CIDR ranges that are never checked or reported (for example your office or VPN)."
 
