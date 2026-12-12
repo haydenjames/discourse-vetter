@@ -1,0 +1,53 @@
+discourse_abuseipdb:
+  abuseipdb_enabled:
+    default: false
+    client: false
+  abuseipdb_api_key:
+    default: ""
+    secret: true
+    client: false
+  abuseipdb_check_signups:
+    default: true
+    client: false
+  abuseipdb_score_threshold:
+    default: 75
+    min: 1
+    max: 100
+    client: false
+  abuseipdb_action:
+    default: "log"
+    type: enum
+    choices:
+      - log
+      - review
+      - silence
+    client: false
+  abuseipdb_max_age_days:
+    default: 90
+    min: 1
+    max: 365
+    client: false
+  abuseipdb_cache_hours:
+    default: 24
+    min: 0
+    max: 168
+    client: false
+  abuseipdb_skip_invited_users:
+    default: true
+    client: false
+  abuseipdb_ip_allowlist:
+    default: ""
+    type: list
+    list_type: simple
+    client: false
+  abuseipdb_report_blocked_ips:
+    default: false
+    client: false
+  abuseipdb_report_categories:
+    default: "10|12"
+    type: list
+    list_type: simple
+    client: false
+  abuseipdb_report_comment:
+    default: "Spam account on a Discourse forum, blocked by staff."
+    client: false
