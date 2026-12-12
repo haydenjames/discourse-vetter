@@ -34,7 +34,8 @@ Then rebuild: `./launcher rebuild app`.
 
 1. Create an API key at **abuseipdb.com → Account → API → Keys**. A separate key just for your forum makes it easy to revoke.
 2. In **Admin → Plugins → discourse-abuseipdb → Settings**, paste the key into `abuseipdb api key` and enable `abuseipdb enabled`.
-3. Leave `abuseipdb action` on **log** for a week or two. Check the staff action logs to see who would have been caught, then switch to **review**.
+3. Leave `abuseipdb action` on **log** for a week or two and check the staff action logs to see who would have been caught.
+4. **Then switch `abuseipdb action` to `review` or `silence`.** In `log` mode the plugin only records high-risk sign-ups; it does not stop them.
 
 ## Reporting spammers
 

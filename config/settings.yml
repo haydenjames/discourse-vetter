@@ -49,5 +49,5 @@ discourse_abuseipdb:
     list_type: simple
     client: false
   abuseipdb_report_comment:
-    default: "Spam account on a Discourse forum, blocked by staff."
+    default: "Forum spam account, blocked by staff."
     client: false

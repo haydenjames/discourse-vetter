@@ -4,7 +4,7 @@ en:
     abuseipdb_api_key: "Your AbuseIPDB API key (Account → API → Keys at abuseipdb.com). Free keys allow 1,000 checks and 1,000 reports per day; verified webmasters get 3,000."
     abuseipdb_check_signups: "Check the sign-up IP address of every new account against AbuseIPDB. Runs in the background and never slows down registration."
     abuseipdb_score_threshold: "Take the action below when an IP's AbuseIPDB confidence score is at or above this value (1–100)."
-    abuseipdb_action: "What to do when a sign-up IP is at or above the threshold. 'log' only records it in the staff action logs, 'review' sends the account to the review queue, 'silence' silences the account. Start with 'log' to see what would be caught."
+    abuseipdb_action: "What to do when a sign-up IP is at or above the threshold. 'log' only records it in the staff action logs and does NOT stop anyone: use it for a week or two to check what would be caught, then switch to 'review' (sends the account to the review queue) or 'silence' (silences the account) to actually block spammers."
     abuseipdb_max_age_days: "Only count AbuseIPDB reports from this many days back."
     abuseipdb_cache_hours: "Cache each IP's result for this many hours to save API quota. 0 disables the cache."
     abuseipdb_skip_invited_users: "Do not check users who joined through an invite."
