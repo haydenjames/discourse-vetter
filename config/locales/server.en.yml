@@ -1,21 +1,30 @@
 en:
   site_settings:
-    abuseipdb_enabled: "Enable the AbuseIPDB plugin."
-    abuseipdb_api_key: "Your AbuseIPDB API key (Account → API → Keys at abuseipdb.com). Free keys allow 1,000 checks and 1,000 reports per day; verified webmasters get 3,000."
-    abuseipdb_check_signups: "Check the sign-up IP address of every new account against AbuseIPDB. Runs in the background and never slows down registration."
-    abuseipdb_score_threshold: "Take the action below when an IP's AbuseIPDB confidence score is at or above this value (1–100)."
-    abuseipdb_action: "What to do when a sign-up IP is at or above the threshold. 'log' only records it in the staff action logs and does NOT stop anyone: use it for a week or two to check what would be caught, then switch to 'review' (sends the account to the review queue) or 'silence' (silences the account) to actually block spammers."
-    abuseipdb_max_age_days: "Only count AbuseIPDB reports from this many days back."
-    abuseipdb_cache_hours: "Cache each IP's result for this many hours to save API quota. 0 disables the cache."
-    abuseipdb_skip_invited_users: "Do not check users who joined through an invite."
-    abuseipdb_ip_allowlist: "IP addresses or CIDR ranges that are never checked or reported (for example your office or VPN)."
-    abuseipdb_report_blocked_ips: "Report an IP to AbuseIPDB when staff block it, for example with 'Delete spammer'. Requires a verified AbuseIPDB account: reports sent from an unverified account are rejected by AbuseIPDB."
-    abuseipdb_report_categories: "AbuseIPDB category IDs to report blocked IPs under. Defaults: 10 (Web Spam) and 12 (Blog Spam). See https://www.abuseipdb.com/categories."
-    abuseipdb_report_comment: "Comment sent with each report. Never include personal information such as usernames or email addresses."
+    vetter_enabled: "Enable discourse-vetter. New sign-ups are vetted in the background, so registration is never slowed down."
+    vetter_action: "What to do when any enabled source flags a new sign-up. 'log' only records it in the staff action logs and does NOT stop anyone: use it for a week or two to check what would be caught, then switch to 'review' (sends the account to the review queue) or 'silence' (silences the account) to actually block spammers."
+    vetter_skip_invited_users: "Do not vet users who joined through an invite."
+    vetter_ip_allowlist: "IP addresses or CIDR ranges that are never checked or reported (for example your office or VPN)."
 
-  discourse_abuseipdb:
-    silence_reason: "Sign-up IP address has an AbuseIPDB confidence score of %{score}%."
+    vetter_abuseipdb_enabled: "Check each sign-up IP's abuse confidence score with AbuseIPDB. Needs an API key."
+    vetter_abuseipdb_api_key: "Your AbuseIPDB API key (abuseipdb.com → Account → API → Keys). Free keys allow 1,000 checks and 1,000 reports per day; verified webmasters get 3,000."
+    vetter_abuseipdb_score_threshold: "Flag a sign-up when its IP's AbuseIPDB confidence score is at or above this value (1–100)."
+    vetter_abuseipdb_max_age_days: "Only count AbuseIPDB reports from this many days back."
+    vetter_abuseipdb_cache_hours: "Cache each IP's AbuseIPDB result for this many hours to save API quota. 0 disables the cache."
+    vetter_abuseipdb_report_blocked_ips: "Report an IP to AbuseIPDB when staff block it, for example with 'Delete spammer'. Requires a verified AbuseIPDB account: reports sent from an unverified account are rejected by AbuseIPDB."
+    vetter_abuseipdb_report_categories: "AbuseIPDB category IDs to report blocked IPs under. Defaults: 10 (Web Spam) and 12 (Blog Spam). See https://www.abuseipdb.com/categories."
+    vetter_abuseipdb_report_comment: "Comment sent with each AbuseIPDB report. Never include personal information such as usernames or email addresses."
+
+    vetter_stopforumspam_enabled: "Check each sign-up against StopForumSpam, a database of known forum spammers. No API key needed. Email addresses are sent only as an MD5 hash."
+    vetter_stopforumspam_check_email: "Check the sign-up email address (sent as an MD5 hash). The most reliable StopForumSpam signal."
+    vetter_stopforumspam_check_ip: "Check the sign-up IP address. More prone to false positives than email matches."
+    vetter_stopforumspam_confidence_threshold: "Flag a sign-up when StopForumSpam's confidence for the email or IP is at or above this value (1–100)."
+
+    vetter_blocklists_enabled: "Check each sign-up IP against downloaded IP blocklists (refreshed daily, checked locally, no per-sign-up API calls)."
+    vetter_blocklist_urls: "Plain-text or JSON IP/CIDR blocklists to download daily. Defaults to Spamhaus DROP (IPv4 and IPv6). Also works with CrowdSec 'Raw IP List' URLs, FireHOL lists, or any list with one IP or CIDR per line. Check each list's terms of use."
+
+  discourse_vetter:
+    silence_reason: "New sign-up flagged by discourse-vetter: %{sources}."
 
   reviewables:
     reasons:
-      abuseipdb_high_score: "This new user signed up from an IP address that AbuseIPDB reports as abusive. The score and report count are in the staff action logs (custom type: abuseipdb_check)."
+      vetter_flagged: "This new user was flagged by discourse-vetter (AbuseIPDB, StopForumSpam or an IP blocklist). The matching source and details are in the staff action logs (custom type: vetter_check)."

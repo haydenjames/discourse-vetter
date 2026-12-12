@@ -1,20 +1,8 @@
-discourse_abuseipdb:
-  abuseipdb_enabled:
+discourse_vetter:
+  vetter_enabled:
     default: false
     client: false
-  abuseipdb_api_key:
-    default: ""
-    secret: true
-    client: false
-  abuseipdb_check_signups:
-    default: true
-    client: false
-  abuseipdb_score_threshold:
-    default: 75
-    min: 1
-    max: 100
-    client: false
-  abuseipdb_action:
+  vetter_action:
     default: "log"
     type: enum
     choices:
@@ -22,32 +10,69 @@ discourse_abuseipdb:
       - review
       - silence
     client: false
-  abuseipdb_max_age_days:
-    default: 90
-    min: 1
-    max: 365
-    client: false
-  abuseipdb_cache_hours:
-    default: 24
-    min: 0
-    max: 168
-    client: false
-  abuseipdb_skip_invited_users:
+  vetter_skip_invited_users:
     default: true
     client: false
-  abuseipdb_ip_allowlist:
+  vetter_ip_allowlist:
     default: ""
     type: list
     list_type: simple
     client: false
-  abuseipdb_report_blocked_ips:
+
+  vetter_abuseipdb_enabled:
+    default: true
+    client: false
+  vetter_abuseipdb_api_key:
+    default: ""
+    secret: true
+    client: false
+  vetter_abuseipdb_score_threshold:
+    default: 75
+    min: 1
+    max: 100
+    client: false
+  vetter_abuseipdb_max_age_days:
+    default: 90
+    min: 1
+    max: 365
+    client: false
+  vetter_abuseipdb_cache_hours:
+    default: 24
+    min: 0
+    max: 168
+    client: false
+  vetter_abuseipdb_report_blocked_ips:
     default: false
     client: false
-  abuseipdb_report_categories:
+  vetter_abuseipdb_report_categories:
     default: "10|12"
     type: list
     list_type: simple
     client: false
-  abuseipdb_report_comment:
+  vetter_abuseipdb_report_comment:
     default: "Forum spam account, blocked by staff."
+    client: false
+
+  vetter_stopforumspam_enabled:
+    default: false
+    client: false
+  vetter_stopforumspam_check_email:
+    default: true
+    client: false
+  vetter_stopforumspam_check_ip:
+    default: true
+    client: false
+  vetter_stopforumspam_confidence_threshold:
+    default: 50
+    min: 1
+    max: 100
+    client: false
+
+  vetter_blocklists_enabled:
+    default: false
+    client: false
+  vetter_blocklist_urls:
+    default: "https://www.spamhaus.org/drop/drop_v4.json|https://www.spamhaus.org/drop/drop_v6.json"
+    type: list
+    list_type: simple
     client: false

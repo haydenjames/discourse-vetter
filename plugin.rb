@@ -1,40 +1,44 @@
 # frozen_string_literal: true
 
-# name: discourse-abuseipdb
-# about: Checks new sign-ups against AbuseIPDB and can report blocked spammer IPs back to AbuseIPDB.
-# version: 0.1.0
+# name: discourse-vetter
+# about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
+# version: 0.2.0
 # authors: Hayden James
-# url: https://github.com/haydenjames/discourse-abuseipdb
+# url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2.7.0
 
-enabled_site_setting :abuseipdb_enabled
+enabled_site_setting :vetter_enabled
 
-module ::DiscourseAbuseipdb
-  PLUGIN_NAME = "discourse-abuseipdb"
+module ::DiscourseVetter
+  PLUGIN_NAME = "discourse-vetter"
 end
 
 after_initialize do
-  require_relative "lib/discourse_abuseipdb/client"
-  require_relative "lib/discourse_abuseipdb/ip_filter"
-  require_relative "app/jobs/regular/abuseipdb_check_user"
-  require_relative "app/jobs/regular/abuseipdb_report_ip"
+  require_relative "lib/discourse_vetter/ip_filter"
+  require_relative "lib/discourse_vetter/match"
+  require_relative "lib/discourse_vetter/sources/abuseipdb"
+  require_relative "lib/discourse_vetter/sources/stop_forum_spam"
+  require_relative "lib/discourse_vetter/sources/blocklists"
+  require_relative "app/jobs/regular/vetter_check_user"
+  require_relative "app/jobs/regular/vetter_report_ip"
+  require_relative "app/jobs/regular/vetter_refresh_blocklists"
+  require_relative "app/jobs/scheduled/vetter_refresh_blocklists_daily"
 
-  register_user_custom_field_type("abuseipdb_score", :integer)
-  register_user_custom_field_type("abuseipdb_total_reports", :integer)
-  register_user_custom_field_type("abuseipdb_checked_at", :string)
+  register_user_custom_field_type("vetter_abuseipdb_score", :integer)
+  register_user_custom_field_type("vetter_matches", :string)
+  register_user_custom_field_type("vetter_checked_at", :string)
 
-  # Check every new sign-up in the background, so registration is never slowed down.
+  # Vet every new sign-up in the background, so registration is never slowed down.
   on(:user_created) do |user|
-    next unless SiteSetting.abuseipdb_enabled && SiteSetting.abuseipdb_check_signups
-    next if SiteSetting.abuseipdb_api_key.blank?
+    next unless SiteSetting.vetter_enabled
 
-    Jobs.enqueue(:abuseipdb_check_user, user_id: user.id)
+    Jobs.enqueue(:vetter_check_user, user_id: user.id)
   end
 
   # "Delete spammer" (and manual IP blocks) create a blocked screened IP. Report it.
   add_model_callback(:screened_ip_address, :after_create_commit) do
-    next unless SiteSetting.abuseipdb_enabled && SiteSetting.abuseipdb_report_blocked_ips
-    next if SiteSetting.abuseipdb_api_key.blank?
+    next unless SiteSetting.vetter_enabled && SiteSetting.vetter_abuseipdb_report_blocked_ips
+    next if SiteSetting.vetter_abuseipdb_api_key.blank?
     next unless action_type == ScreenedIpAddress.actions[:block]
 
     # ip_address is an IPAddr; ranges (e.g. /24) are never reported, only single addresses.
@@ -42,10 +46,18 @@ after_initialize do
     next if addr.blank?
     next unless addr.ipv4? ? addr.prefix == 32 : addr.prefix == 128
 
-    Jobs.enqueue(:abuseipdb_report_ip, ip: addr.to_s)
+    Jobs.enqueue(:vetter_report_ip, ip: addr.to_s)
   end
 
-  add_to_serializer(:admin_detailed_user, :abuseipdb_score) do
-    object.custom_fields["abuseipdb_score"]
+  # Download blocklists right away when the list of URLs changes.
+  on(:site_setting_changed) do |name, _old, _new|
+    next unless name.to_s == "vetter_blocklist_urls" || name.to_s == "vetter_blocklists_enabled"
+    next unless SiteSetting.vetter_enabled && SiteSetting.vetter_blocklists_enabled
+
+    Jobs.enqueue(:vetter_refresh_blocklists)
+  end
+
+  add_to_serializer(:admin_detailed_user, :vetter_matches) do
+    object.custom_fields["vetter_matches"]
   end
 end

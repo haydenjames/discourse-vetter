@@ -2,8 +2,8 @@
 
 require "ipaddr"
 
-module ::DiscourseAbuseipdb
-  # Decides whether an IP is worth sending to AbuseIPDB at all.
+module ::DiscourseVetter
+  # Decides whether an IP is worth checking or reporting at all.
   module IpFilter
     def self.checkable?(ip)
       addr = parse(ip)
@@ -15,7 +15,7 @@ module ::DiscourseAbuseipdb
 
     def self.allowlisted?(addr)
       SiteSetting
-        .abuseipdb_ip_allowlist
+        .vetter_ip_allowlist
         .split("|")
         .map(&:strip)
         .reject(&:blank?)
@@ -29,7 +29,7 @@ module ::DiscourseAbuseipdb
     def self.parse(ip)
       return nil if ip.blank?
       addr = IPAddr.new(ip.to_s)
-      # Screened IPs can be CIDR ranges. Only single addresses are checked or reported.
+      # Only single addresses are checked or reported, never ranges.
       single = addr.ipv4? ? addr.prefix == 32 : addr.prefix == 128
       single ? addr : nil
     rescue IPAddr::Error

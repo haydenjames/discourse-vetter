@@ -1,0 +1,160 @@
+# frozen_string_literal: true
+
+module ::DiscourseVetter
+  module Sources
+    # AbuseIPDB APIv2. Every method fails open: on any error it returns nil
+    # (check) or false (report) and never raises.
+    class Abuseipdb
+      BASE_URL = "https://api.abuseipdb.com/api/v2"
+      TIMEOUT = 5
+
+      Result =
+        Struct.new(
+          :ip,
+          :score,
+          :total_reports,
+          :usage_type,
+          :isp,
+          :country_code,
+          :is_whitelisted,
+          keyword_init: true,
+        )
+
+      def self.enabled?
+        SiteSetting.vetter_abuseipdb_enabled && SiteSetting.vetter_abuseipdb_api_key.present?
+      end
+
+      def initialize(api_key = SiteSetting.vetter_abuseipdb_api_key)
+        @api_key = api_key
+      end
+
+      # Returns a Match when the IP is at or above the threshold, nil otherwise.
+      def vet(ip)
+        match_for(check(ip))
+      end
+
+      def match_for(result)
+        return nil if result.nil? || result.is_whitelisted
+        return nil if result.score < SiteSetting.vetter_abuseipdb_score_threshold
+
+        Match.new(
+          source: "AbuseIPDB",
+          detail:
+            "score #{result.score}%, #{result.total_reports} reports" \
+              "#{result.usage_type.present? ? ", #{result.usage_type}" : ""}" \
+              "#{result.isp.present? ? ", #{result.isp}" : ""}" \
+              "#{result.country_code.present? ? " (#{result.country_code})" : ""}",
+        )
+      end
+
+      def check(ip, max_age_days: SiteSetting.vetter_abuseipdb_max_age_days)
+        cached = read_cache(ip)
+        return cached if cached
+
+        response =
+          Excon.get(
+            "#{BASE_URL}/check",
+            query: {
+              ipAddress: ip,
+              maxAgeInDays: max_age_days,
+            },
+            headers: headers,
+            connect_timeout: TIMEOUT,
+            read_timeout: TIMEOUT,
+            write_timeout: TIMEOUT,
+          )
+
+        unless response.status == 200
+          log_failure("check", response)
+          return nil
+        end
+
+        data = JSON.parse(response.body)["data"] || {}
+        result =
+          Result.new(
+            ip: data["ipAddress"] || ip,
+            score: data["abuseConfidenceScore"].to_i,
+            total_reports: data["totalReports"].to_i,
+            usage_type: data["usageType"],
+            isp: data["isp"],
+            country_code: data["countryCode"],
+            is_whitelisted: !!data["isWhitelisted"],
+          )
+        write_cache(ip, result)
+        result
+      rescue StandardError => e
+        Rails.logger.warn(
+          "[discourse-vetter] AbuseIPDB check failed for #{ip}: #{e.class}: #{e.message}",
+        )
+        nil
+      end
+
+      def report(ip, categories:, comment:)
+        response =
+          Excon.post(
+            "#{BASE_URL}/report",
+            body:
+              URI.encode_www_form(
+                ip: ip,
+                categories: Array(categories).join(","),
+                comment: comment,
+              ),
+            headers: headers.merge("Content-Type" => "application/x-www-form-urlencoded"),
+            connect_timeout: TIMEOUT,
+            read_timeout: TIMEOUT,
+            write_timeout: TIMEOUT,
+          )
+
+        return true if response.status == 200
+
+        log_failure("report", response)
+        false
+      rescue StandardError => e
+        Rails.logger.warn(
+          "[discourse-vetter] AbuseIPDB report failed for #{ip}: #{e.class}: #{e.message}",
+        )
+        false
+      end
+
+      private
+
+      def headers
+        { "Key" => @api_key, "Accept" => "application/json" }
+      end
+
+      def log_failure(action, response)
+        detail =
+          begin
+            JSON.parse(response.body)["errors"]&.map { |e| e["detail"] }&.join("; ")
+          rescue StandardError
+            nil
+          end
+        Rails.logger.warn(
+          "[discourse-vetter] AbuseIPDB #{action} returned HTTP #{response.status}#{detail ? ": #{detail}" : ""}",
+        )
+      end
+
+      def cache_key(ip)
+        "discourse-vetter:abuseipdb:#{ip}"
+      end
+
+      def read_cache(ip)
+        return nil if SiteSetting.vetter_abuseipdb_cache_hours.zero?
+        raw = Discourse.redis.get(cache_key(ip))
+        return nil if raw.blank?
+        Result.new(**JSON.parse(raw).symbolize_keys)
+      rescue StandardError
+        nil
+      end
+
+      def write_cache(ip, result)
+        return if SiteSetting.vetter_abuseipdb_cache_hours.zero?
+        Discourse.redis.setex(
+          cache_key(ip),
+          SiteSetting.vetter_abuseipdb_cache_hours.hours.to_i,
+          result.to_h.to_json,
+        )
+      end
+    end
+  end
+end

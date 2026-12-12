@@ -1,0 +1,235 @@
+# frozen_string_literal: true
+
+RSpec.describe Jobs::VetterCheckUser do
+  fab!(:user) do
+    Fabricate(:user, registration_ip_address: "203.0.113.50", email: "spammer@example.com")
+  end
+
+  let(:abuseipdb_url) { %r{https://api\.abuseipdb\.com/api/v2/check} }
+  let(:sfs_url) { %r{https://api\.stopforumspam\.org/api} }
+
+  before do
+    SiteSetting.vetter_enabled = true
+    SiteSetting.vetter_abuseipdb_api_key = "test-key"
+    SiteSetting.vetter_abuseipdb_score_threshold = 75
+    SiteSetting.vetter_abuseipdb_cache_hours = 0
+  end
+
+  def stub_abuseipdb(score:, reports: 3, whitelisted: false, status: 200)
+    stub_request(:get, abuseipdb_url).to_return(
+      status: status,
+      body: {
+        data: {
+          ipAddress: "203.0.113.50",
+          abuseConfidenceScore: score,
+          totalReports: reports,
+          usageType: "Data Center/Web Hosting/Transit",
+          isp: "Example Hosting",
+          countryCode: "US",
+          isWhitelisted: whitelisted,
+        },
+      }.to_json,
+    )
+  end
+
+  def stub_sfs(email_confidence: nil, ip_confidence: nil)
+    body = { success: 1 }
+    body[:emailhash] = if email_confidence
+      { appears: 1, frequency: 14, confidence: email_confidence, lastseen: "2026-12-01 10:00:00" }
+    else
+      { appears: 0, frequency: 0 }
+    end
+    body[:ip] = if ip_confidence
+      { appears: 1, frequency: 3, confidence: ip_confidence }
+    else
+      { appears: 0, frequency: 0 }
+    end
+    stub_request(:get, sfs_url).to_return(status: 200, body: body.to_json)
+  end
+
+  def last_log
+    UserHistory.where(custom_type: "vetter_check").order(:id).last
+  end
+
+  describe "AbuseIPDB" do
+    it "stores the score on the user" do
+      stub_abuseipdb(score: 12)
+      described_class.new.execute(user_id: user.id)
+      expect(user.reload.custom_fields["vetter_abuseipdb_score"]).to eq(12)
+    end
+
+    it "takes no action below the threshold" do
+      stub_abuseipdb(score: 74)
+      SiteSetting.vetter_action = "silence"
+      described_class.new.execute(user_id: user.id)
+      expect(user.reload.silenced?).to eq(false)
+      expect(last_log).to be_nil
+    end
+
+    it "only logs in log mode" do
+      stub_abuseipdb(score: 90)
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("AbuseIPDB: score 90%")
+      expect(user.reload.silenced?).to eq(false)
+      expect(ReviewableUser.where(target: user)).to be_empty
+    end
+
+    it "queues the user for review in review mode" do
+      stub_abuseipdb(score: 90)
+      SiteSetting.vetter_action = "review"
+      described_class.new.execute(user_id: user.id)
+      reviewable = ReviewableUser.find_by(target: user)
+      expect(reviewable.reviewable_scores.first.reason).to eq("vetter_flagged")
+    end
+
+    it "silences the user in silence mode" do
+      stub_abuseipdb(score: 100)
+      SiteSetting.vetter_action = "silence"
+      described_class.new.execute(user_id: user.id)
+      expect(user.reload.silenced?).to eq(true)
+    end
+
+    it "ignores IPs AbuseIPDB marks as whitelisted" do
+      stub_abuseipdb(score: 100, whitelisted: true)
+      SiteSetting.vetter_action = "silence"
+      described_class.new.execute(user_id: user.id)
+      expect(user.reload.silenced?).to eq(false)
+    end
+
+    it "fails open when AbuseIPDB errors" do
+      stub_abuseipdb(score: 100, status: 429)
+      SiteSetting.vetter_action = "silence"
+      expect { described_class.new.execute(user_id: user.id) }.not_to raise_error
+      expect(user.reload.silenced?).to eq(false)
+    end
+
+    it "calls the API once per sign-up even without the cache" do
+      stub_abuseipdb(score: 10)
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).to have_been_made.once
+    end
+
+    it "uses the cache for repeat IPs" do
+      SiteSetting.vetter_abuseipdb_cache_hours = 24
+      stub_abuseipdb(score: 10)
+      described_class.new.execute(user_id: user.id)
+      other = Fabricate(:user, registration_ip_address: "203.0.113.50")
+      described_class.new.execute(user_id: other.id)
+      expect(a_request(:get, abuseipdb_url)).to have_been_made.once
+    end
+
+    it "is skipped without an API key" do
+      SiteSetting.vetter_abuseipdb_api_key = ""
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+  end
+
+  describe "StopForumSpam" do
+    before do
+      SiteSetting.vetter_abuseipdb_enabled = false
+      SiteSetting.vetter_stopforumspam_enabled = true
+    end
+
+    it "flags a listed email and sends only its MD5 hash" do
+      stub_sfs(email_confidence: 95.5)
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("StopForumSpam: email listed 14 times, confidence 96%")
+      expect(
+        a_request(:get, sfs_url).with(
+          query: hash_including("emailhash" => Digest::MD5.hexdigest("spammer@example.com")),
+        ),
+      ).to have_been_made
+      expect(a_request(:get, /spammer%40example\.com|spammer@example\.com/)).not_to have_been_made
+    end
+
+    it "ignores matches below the confidence threshold" do
+      stub_sfs(email_confidence: 20, ip_confidence: 30)
+      described_class.new.execute(user_id: user.id)
+      expect(last_log).to be_nil
+    end
+
+    it "flags a listed IP" do
+      stub_sfs(ip_confidence: 80)
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("StopForumSpam: IP listed 3 times")
+    end
+
+    it "does not send the IP when IP checks are off" do
+      SiteSetting.vetter_stopforumspam_check_ip = false
+      stub_sfs
+      described_class.new.execute(user_id: user.id)
+      expect(
+        a_request(:get, sfs_url).with(query: hash_including("ip" => "203.0.113.50")),
+      ).not_to have_been_made
+    end
+
+    it "fails open on errors" do
+      stub_request(:get, sfs_url).to_return(status: 500)
+      SiteSetting.vetter_action = "silence"
+      expect { described_class.new.execute(user_id: user.id) }.not_to raise_error
+      expect(user.reload.silenced?).to eq(false)
+    end
+  end
+
+  describe "blocklists" do
+    before do
+      SiteSetting.vetter_abuseipdb_enabled = false
+      SiteSetting.vetter_blocklists_enabled = true
+      SiteSetting.vetter_blocklist_urls = "https://lists.example.com/drop.txt"
+      stub_request(:get, "https://lists.example.com/drop.txt").to_return(
+        status: 200,
+        body: "; Spamhaus DROP\n203.0.113.0/24 ; SBL1234\n198.51.100.7\n",
+      )
+      DiscourseVetter::Sources::Blocklists.refresh!
+    end
+
+    it "flags an IP inside a listed range" do
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("Blocklist: listed on https://lists.example.com/drop.txt")
+    end
+
+    it "does not flag an unlisted IP" do
+      user.update!(registration_ip_address: "192.0.2.10")
+      described_class.new.execute(user_id: user.id)
+      expect(last_log).to be_nil
+    end
+  end
+
+  describe "multiple sources" do
+    it "logs every matching source in one entry" do
+      SiteSetting.vetter_stopforumspam_enabled = true
+      stub_abuseipdb(score: 90)
+      stub_sfs(email_confidence: 99)
+      described_class.new.execute(user_id: user.id)
+      expect(last_log.details).to include("AbuseIPDB").and include("StopForumSpam")
+      expect(UserHistory.where(custom_type: "vetter_check").count).to eq(1)
+    end
+  end
+
+  describe "skips" do
+    it "skips allowlisted ranges without calling any API" do
+      SiteSetting.vetter_ip_allowlist = "203.0.113.0/24"
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+
+    it "skips private addresses" do
+      user.update!(registration_ip_address: "192.168.1.10")
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+
+    it "skips staff" do
+      user.update!(moderator: true)
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+
+    it "does nothing when the plugin is disabled" do
+      SiteSetting.vetter_enabled = false
+      described_class.new.execute(user_id: user.id)
+      expect(a_request(:get, abuseipdb_url)).not_to have_been_made
+    end
+  end
+end

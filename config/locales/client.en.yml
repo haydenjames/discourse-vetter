@@ -3,4 +3,4 @@ en:
     admin:
       site_settings:
         categories:
-          discourse_abuseipdb: "AbuseIPDB"
+          discourse_vetter: "Vetter"
