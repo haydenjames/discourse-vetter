@@ -14,40 +14,19 @@ module ::Jobs
       ip = ::DiscourseVetter::IpFilter.normalize(user.registration_ip_address || user.ip_address)
       ip_ok = ::DiscourseVetter::IpFilter.checkable?(ip)
 
-      matches = []
+      vetted = ::DiscourseVetter::Vetter.run(ip: ip_ok ? ip : nil, email: user.email)
+      matches = vetted.matches
+      tier = vetted.tier
 
-      if ip_ok && ::DiscourseVetter::Sources::Abuseipdb.enabled?
-        source = ::DiscourseVetter::Sources::Abuseipdb.new
-        result = source.check(ip)
-        user.custom_fields["vetter_abuseipdb_score"] = result.score if result
-        match = source.match_for(result)
-        matches << match if match
-      end
-
-      if ::DiscourseVetter::Sources::StopForumSpam.enabled?
-        matches.concat(
-          ::DiscourseVetter::Sources::StopForumSpam.new.vet(
-            ip: ip_ok ? ip : nil,
-            email: user.email,
-          ),
-        )
-      end
-
-      if ip_ok && ::DiscourseVetter::Sources::Blocklists.enabled?
-        match = ::DiscourseVetter::Sources::Blocklists.new.vet(ip)
-        matches << match if match
-      end
-
+      user.custom_fields["vetter_abuseipdb_score"] = vetted.abuseipdb_score if vetted.abuseipdb_score
       user.custom_fields["vetter_checked_at"] = Time.zone.now.iso8601
       user.custom_fields["vetter_matches"] = matches.map(&:to_s).join(" | ").presence
       user.save_custom_fields
 
-      return if matches.empty?
-
-      tier = matches.any?(&:silence?) ? :silence : :review
-
       outcome =
-        if SiteSetting.vetter_dry_run
+        if tier.nil?
+          "clean"
+        elsif SiteSetting.vetter_dry_run
           "dry run: would #{tier == :silence ? "silence and queue for review" : "queue for review"}"
         elsif tier == :silence
           silenced = silence(user, matches.select(&:silence?))
@@ -58,10 +37,29 @@ module ::Jobs
           "queued for review"
         end
 
+      record(user, ip, vetted, outcome)
+      return if tier.nil?
+
       log(user, ip, matches, tier, outcome)
     end
 
     private
+
+    # One row per vetted sign-up, for the Sign-ups tab.
+    def record(user, ip, vetted, outcome)
+      ::DiscourseVetter::Check.create!(
+        user_id: user.id,
+        username: user.username,
+        ip_address: ip.presence,
+        tier: vetted.tier&.to_s,
+        outcome: outcome,
+        matches: vetted.matches.map(&:to_s).join(" | ").presence,
+        abuseipdb_score: vetted.abuseipdb_score,
+        dry_run: SiteSetting.vetter_dry_run,
+      )
+    rescue StandardError => e
+      Rails.logger.warn("[discourse-vetter] could not record check: #{e.class}: #{e.message}")
+    end
 
     # Returns true if this job silenced the user, false if they already were.
     def silence(user, matches)

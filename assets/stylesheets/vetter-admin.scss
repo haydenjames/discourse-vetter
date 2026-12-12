@@ -1,0 +1,116 @@
+.vetter-signups-page,
+.vetter-status-page {
+  width: 100%;
+
+  .vetter-intro {
+    color: var(--primary-medium);
+    max-width: 50em;
+  }
+
+  .vetter-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em;
+    margin-bottom: 1em;
+  }
+
+  .vetter-total {
+    color: var(--primary-medium);
+    margin-left: 0.5em;
+  }
+
+  .vetter-table {
+    width: 100%;
+    margin-bottom: 1em;
+  }
+
+  .vetter-ip,
+  .vetter-url {
+    font-family: var(--d-font-family--monospace);
+    font-size: var(--font-down-1);
+  }
+
+  .vetter-ip {
+    white-space: nowrap;
+  }
+
+  .vetter-url {
+    word-break: break-all;
+  }
+
+  .vetter-when,
+  .vetter-outcome,
+  .vetter-deleted,
+  .vetter-error {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+  }
+
+  .vetter-matches {
+    font-size: var(--font-down-1);
+  }
+
+  .vetter-badge {
+    display: inline-block;
+    padding: 0.1em 0.5em;
+    border-radius: var(--d-border-radius);
+    font-size: var(--font-down-1);
+    font-weight: bold;
+
+    &.--clean {
+      background: var(--success-low);
+      color: var(--success);
+    }
+
+    &.--review {
+      background: var(--highlight-low);
+      color: var(--primary-high);
+    }
+
+    &.--silence {
+      background: var(--danger-low);
+      color: var(--danger);
+    }
+  }
+
+  .vetter-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.4em 1.5em;
+    margin: 0 0 1em;
+
+    dt {
+      font-weight: bold;
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  .vetter-test-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+    align-items: center;
+
+    input {
+      margin: 0;
+      min-width: 16em;
+    }
+  }
+
+  .vetter-test-result {
+    margin-top: 1em;
+
+    .vetter-note {
+      margin-left: 0.5em;
+      color: var(--primary-medium);
+    }
+
+    .vetter-match {
+      margin-top: 0.4em;
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.4.0
+# version: 0.5.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -14,6 +14,7 @@ enabled_site_setting :vetter_enabled
   register_site_setting_area(area)
 end
 add_admin_route "admin.vetter.title", "discourse-vetter", use_new_show_route: true
+register_asset "stylesheets/vetter-admin.scss", :admin
 
 module ::DiscourseVetter
   PLUGIN_NAME = "discourse-vetter"
@@ -25,10 +26,14 @@ after_initialize do
   require_relative "lib/discourse_vetter/sources/abuseipdb"
   require_relative "lib/discourse_vetter/sources/stop_forum_spam"
   require_relative "lib/discourse_vetter/sources/blocklists"
+  require_relative "lib/discourse_vetter/vetter"
+  require_relative "app/models/discourse_vetter/check"
+  require_relative "app/controllers/discourse_vetter/admin_controller"
   require_relative "app/jobs/regular/vetter_check_user"
   require_relative "app/jobs/regular/vetter_report_ip"
   require_relative "app/jobs/regular/vetter_refresh_blocklists"
   require_relative "app/jobs/scheduled/vetter_refresh_blocklists_daily"
+  require_relative "app/jobs/scheduled/vetter_cleanup_checks"
 
   # Let the admin tabs load directly and survive a page refresh.
   Discourse::Application.routes.append do
@@ -36,9 +41,19 @@ after_initialize do
       get "/:plugin_id/:vetter_tab" => "admin/plugins#show",
           :constraints => {
             plugin_id: /discourse-vetter/,
-            vetter_tab: /abuseipdb|stopforumspam|ip-lists|reporting/,
+            vetter_tab: /sign-ups|status|abuseipdb|stopforumspam|ip-lists|reporting/,
           },
           :format => false
+    end
+
+    scope "/admin/plugins/discourse-vetter/api",
+          constraints: AdminConstraint.new,
+          defaults: {
+            format: :json,
+          } do
+      get "/checks" => "discourse_vetter/admin#checks"
+      get "/status" => "discourse_vetter/admin#status"
+      post "/test" => "discourse_vetter/admin#test"
     end
   end
 

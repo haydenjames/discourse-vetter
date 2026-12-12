@@ -2,6 +2,16 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.5.0] - 2026-12-12
+
+### Added
+- **Sign-ups tab:** every checked sign-up, newest first, including clean ones, with IP, AbuseIPDB score, result, outcome and the reasons. Links to the user and their review item; filter by all, flagged, review or silence. Rows are kept for 180 days, even after the account is deleted.
+- **Status tab:** mode (off, dry run or live), last 7 days' numbers, AbuseIPDB checks left today, and each IP list's size, last download and last error.
+- **Test an IP or email** box on the Status tab. Runs the same checks as a sign-up without recording or affecting anything.
+
+### Upgrading from 0.4.0
+- A new table, `discourse_vetter_checks`, is created. Checks made by earlier versions are copied into it (their outcome shows as "checked before 0.5.0").
+
 ## [0.4.0] - 2026-12-12
 
 ### Changed

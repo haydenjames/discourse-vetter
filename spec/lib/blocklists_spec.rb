@@ -82,6 +82,23 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
       expect(described_class.new.vet("198.51.100.1")).to be_present
     end
 
+    it "records the last download and keeps it after a failure" do
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        { status: 200, body: "198.51.100.0/24\n192.0.2.1\n" },
+        { status: 429 },
+      )
+      url = described_class.urls.first
+      described_class.refresh!
+      expect(described_class.status(url)).to include("entries" => 2, "error" => nil)
+      downloaded_at = described_class.status(url)["downloaded_at"]
+
+      described_class.refresh!
+      status = described_class.status(url)
+      expect(status["error"]).to eq("returned HTTP 429")
+      expect(status["entries"]).to eq(2)
+      expect(status["downloaded_at"]).to eq(downloaded_at)
+    end
+
     it "never shows credentials in match details" do
       stub_request(:get, "https://lists.example.com/raw").to_return(
         status: 200,

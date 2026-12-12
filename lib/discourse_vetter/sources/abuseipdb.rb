@@ -20,8 +20,19 @@ module ::DiscourseVetter
           keyword_init: true,
         )
 
+      QUOTA_KEY = "discourse-vetter:abuseipdb:quota"
+
       def self.enabled?
         SiteSetting.vetter_abuseipdb_api_key.present?
+      end
+
+      # Daily check quota as last reported by AbuseIPDB's rate-limit headers:
+      # { "limit" => 1000, "remaining" => 987, "at" => "2026-12-12T17:00:00Z" } or nil.
+      def self.quota
+        raw = Discourse.redis.get(QUOTA_KEY)
+        raw.present? ? JSON.parse(raw) : nil
+      rescue StandardError
+        nil
       end
 
       def initialize(api_key = SiteSetting.vetter_abuseipdb_api_key)
@@ -71,6 +82,8 @@ module ::DiscourseVetter
             read_timeout: TIMEOUT,
             write_timeout: TIMEOUT,
           )
+
+        record_quota(response)
 
         unless response.status == 200
           log_failure("check", response)
@@ -128,6 +141,20 @@ module ::DiscourseVetter
 
       def headers
         { "Key" => @api_key, "Accept" => "application/json" }
+      end
+
+      def record_quota(response)
+        limit = response.headers["X-RateLimit-Limit"]
+        remaining = response.headers["X-RateLimit-Remaining"]
+        return if limit.blank? || remaining.blank?
+
+        Discourse.redis.setex(
+          QUOTA_KEY,
+          2.days.to_i,
+          { limit: limit.to_i, remaining: remaining.to_i, at: Time.zone.now.iso8601 }.to_json,
+        )
+      rescue StandardError
+        nil
       end
 
       def log_failure(action, response)

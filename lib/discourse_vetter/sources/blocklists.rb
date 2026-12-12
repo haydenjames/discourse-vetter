@@ -21,6 +21,9 @@ module ::DiscourseVetter
       class DisallowedUrlError < StandardError
       end
 
+      class DownloadError < StandardError
+      end
+
       @cache = {}
       @cache_mutex = Mutex.new
 
@@ -53,28 +56,64 @@ module ::DiscourseVetter
         def refresh_url!(url)
           validate_url!(url)
           body = download(url)
-          return nil if body.nil?
 
           ranges = merge(parse(body))
+          count = ranges[4].size + ranges[6].size
           version = SecureRandom.hex(8)
           Discourse.redis.multi do |tx|
             tx.setex(key(url), TTL, ranges.to_json)
             tx.setex(version_key(url), TTL, version)
           end
-          ranges[4].size + ranges[6].size
+          record_status(url, entries: count)
+          count
         rescue TooLargeError
           Rails.logger.warn(
             "[discourse-vetter] blocklist #{safe(url)} is larger than 20 MB, skipped",
           )
+          record_status(url, error: "larger than 20 MB")
           nil
         rescue DisallowedUrlError, FinalDestination::SSRFError => e
           Rails.logger.warn("[discourse-vetter] blocklist #{safe(url)} not allowed: #{e.message}")
+          record_status(url, error: "URL not allowed")
+          nil
+        rescue DownloadError => e
+          Rails.logger.warn("[discourse-vetter] blocklist #{safe(url)} #{e.message}")
+          record_status(url, error: e.message)
           nil
         rescue StandardError => e
           Rails.logger.warn(
             "[discourse-vetter] blocklist #{safe(url)} failed: #{e.class}: #{e.message}",
           )
+          record_status(url, error: e.class.name)
           nil
+        end
+
+        # Last download result per list, for the Status tab:
+        # { "entries", "downloaded_at", "attempted_at", "error" }. A failed
+        # download keeps the previous entries and downloaded_at.
+        def status(url)
+          raw = Discourse.redis.get(status_key(url))
+          raw.present? ? JSON.parse(raw) : nil
+        rescue StandardError
+          nil
+        end
+
+        def record_status(url, entries: nil, error: nil)
+          now = Time.zone.now.iso8601
+          data = status(url) || {}
+          data["attempted_at"] = now
+          data["error"] = error
+          if error.nil?
+            data["entries"] = entries
+            data["downloaded_at"] = now
+          end
+          Discourse.redis.setex(status_key(url), 30.days.to_i, data.to_json)
+        rescue StandardError
+          nil
+        end
+
+        def status_key(url)
+          "#{key(url)}:status"
         end
 
         # Only public http(s) hosts: blocks internal addresses, cloud metadata, etc.
@@ -107,12 +146,7 @@ module ::DiscourseVetter
                 end,
             )
 
-          unless response.status == 200
-            Rails.logger.warn(
-              "[discourse-vetter] blocklist #{safe(url)} returned HTTP #{response.status}",
-            )
-            return nil
-          end
+          raise DownloadError, "returned HTTP #{response.status}" unless response.status == 200
           body
         end
 

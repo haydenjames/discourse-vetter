@@ -34,11 +34,20 @@ Each source can be switched on or off. The staff log and review note say exactly
 - **Saves quota** by caching AbuseIPDB results (24 hours by default). Blocklists cost no API calls at all.
 - **Skips** staff, bots, staged users, invited users (optional), private and loopback addresses, and anything on your allowlist.
 
-Flagged sign-ups are recorded in **Admin → Logs → Staff Actions** (custom type `vetter_check`). Successful AbuseIPDB reports are logged as `vetter_report`.
+## Admin page
+
+**Admin → Plugins → Vetter** has these tabs:
+
+- **Sign-ups**: every sign-up the plugin has checked, newest first, including clean ones. Each row shows the IP, the AbuseIPDB score, the result (clean, review or silence), what happened, which sources matched and why, and links to the user and their review item. Filter by all, flagged, review or silence. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
+- **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; and, for each IP list, its number of entries, when it was last downloaded and any download error.
+- **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.
+- **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**: the settings for each part. **Settings** lists everything.
+
+Flagged sign-ups are also recorded in **Admin → Logs → Staff Actions** (custom type `vetter_check`). Successful AbuseIPDB reports are logged as `vetter_report`.
 
 ## Example
 
-A real sign-up caught on a live forum in dry run, as it appears in **Admin → Logs → Staff Actions** (`vetter_check`). Username and IP are redacted:
+A real sign-up caught on a live forum in dry run, as recorded in **Admin → Logs → Staff Actions** (`vetter_check`). Username and IP are redacted:
 
 ```
 username: [redacted]
@@ -53,11 +62,11 @@ The email had been reported 24 times on other forums, and the IP was last report
 
 ## Performance
 
-- **Browsing: no effect.** The plugin runs no code on page loads and ships no JavaScript or CSS to visitors. The only addition outside its background jobs is one extra field in the data the admin user page receives.
+- **Browsing: no effect.** The plugin runs no server code on page loads. Its admin page code and styles load only for admins; everyone else gets just a few lines that register the admin tabs and exit. The only other addition is one extra field in the data the admin user page receives.
 - **Signing up: no added delay.** When someone registers, Discourse saves the account and the plugin only queues a background job (a single Redis write, well under a millisecond). The new member sees the same speed as before; all checks run afterwards in the background.
 - **The background check:** up to two web requests (AbuseIPDB and StopForumSpam, typically 0.1–0.3 s each, 5 s timeout), with AbuseIPDB results cached per IP. Blocklists cost no web requests: they are checked in memory with a binary search, in microseconds.
 - **Once a day:** each blocklist is downloaded, merged and stored. Spamhaus DROP is about 100 KB.
-- **Memory and storage:** a few hundred KB per Sidekiq process for cached blocklists, and well under 1 MB in Redis for typical lists.
+- **Memory and storage:** a few hundred KB per Sidekiq process for cached blocklists, and well under 1 MB in Redis for typical lists. One small database row per checked sign-up, deleted after 180 days.
 - **Sign-up floods:** during a large bot sign-up wave, each check can hold a Sidekiq worker for up to about 10 seconds if a lookup service is slow. The timeouts and the IP cache limit this, and if your AbuseIPDB daily quota runs out the plugin fails open while StopForumSpam and blocklists keep working.
 
 ## Installation
@@ -78,10 +87,10 @@ Then rebuild: `./launcher rebuild app`.
 ## Setup
 
 1. Create an AbuseIPDB API key at **abuseipdb.com → Account → API → Keys**. A separate key just for your forum makes it easy to revoke.
-2. Go to **Admin → Plugins → Vetter**. The page has tabs: **Settings** (everything), **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**.
+2. Go to **Admin → Plugins → Vetter** (see [Admin page](#admin-page)).
 3. On the **AbuseIPDB** tab, paste the key into `vetter abuseipdb api key` (AbuseIPDB checks are on whenever a key is set). Then enable `vetter enabled` on the Settings tab.
 4. Optionally enable StopForumSpam and IP lists on their tabs.
-5. Leave `vetter dry run` on for a week or two and check the staff action logs to see who would have been sent to review or silenced. The AbuseIPDB score of every checked sign-up is also saved, so you can see your real score spread.
+5. Leave `vetter dry run` on for a week or two and check the **Sign-ups** tab to see who would have been sent to review or silenced. It also shows the AbuseIPDB score of every checked sign-up, so you can see your real score spread. Use **Status → Test an IP or email** to try known addresses.
 6. Adjust the thresholds if needed, then **turn `vetter dry run` off.** In dry run the plugin only records sign-ups; it does not stop anyone.
 
 ## Reporting spammers to AbuseIPDB
@@ -143,7 +152,7 @@ Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified web
 
 ## Privacy
 
-This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. Check results (the sign-up IP and which sources matched) are also stored locally in Discourse's staff action logs and the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
+This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. Check results (the sign-up IP, username, AbuseIPDB score and which sources matched) are also stored locally: in the plugin's own table for 180 days, in Discourse's staff action logs for flagged sign-ups, and in the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
 
 ## Development
 
