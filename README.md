@@ -36,6 +36,21 @@ Each source can be switched on or off. The staff log and review note say exactly
 
 Flagged sign-ups are recorded in **Admin → Logs → Staff Actions** (custom type `vetter_check`). Successful AbuseIPDB reports are logged as `vetter_report`.
 
+## Example
+
+A real sign-up caught on a live forum in dry run, as it appears in **Admin → Logs → Staff Actions** (`vetter_check`). Username and IP are redacted:
+
+```
+username: [redacted]
+ip: 193.93.x.x
+tier: silence
+outcome: dry run: would silence and queue for review
+matches: StopForumSpam (silence): email listed 24 times, confidence 84%, last seen 2026-12-12 06:44:02
+       | StopForumSpam (silence): IP listed 17 times, confidence 79%, last seen 2026-12-12 15:42:23
+```
+
+The email had been reported 24 times on other forums, and the IP was last reported an hour before this sign-up. With dry run off, this account would have been silenced and sent to the review queue before it could post.
+
 ## Performance
 
 - **Browsing: no effect.** The plugin runs no code on page loads and ships no JavaScript or CSS to visitors. The only addition outside its background jobs is one extra field in the data the admin user page receives.
