@@ -28,17 +28,25 @@ module ::DiscourseVetter
         @api_key = api_key
       end
 
-      # Returns a Match when the IP is at or above the threshold, nil otherwise.
+      # Returns a Match (screen or block tier) or nil.
       def vet(ip)
         match_for(check(ip))
       end
 
       def match_for(result)
         return nil if result.nil? || result.is_whitelisted
-        return nil if result.score < SiteSetting.vetter_abuseipdb_score_threshold
+
+        tier =
+          ::DiscourseVetter.tier_for(
+            result.score,
+            screen: SiteSetting.vetter_abuseipdb_screen_threshold,
+            block: SiteSetting.vetter_abuseipdb_block_threshold,
+          )
+        return nil if tier.nil?
 
         Match.new(
           source: "AbuseIPDB",
+          tier: tier,
           detail:
             "score #{result.score}%, #{result.total_reports} reports" \
               "#{result.usage_type.present? ? ", #{result.usage_type}" : ""}" \

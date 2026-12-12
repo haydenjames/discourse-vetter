@@ -63,6 +63,25 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
       expect(described_class.new.vet("192.0.2.1")).to be_nil
     end
 
+    it "sends URL credentials as HTTP Basic auth (CrowdSec raw IP lists)" do
+      stub =
+        stub_request(:get, "https://lists.example.com/raw").with(
+          basic_auth: %w[user secret],
+        ).to_return(status: 200, body: "198.51.100.0/24\n")
+      expect(described_class.refresh!.values).to eq([1])
+      expect(stub).to have_been_requested
+    end
+
+    it "keeps the previous copy when rate limited (HTTP 429)" do
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        { status: 200, body: "198.51.100.0/24\n" },
+        { status: 429 },
+      )
+      described_class.refresh!
+      expect(described_class.refresh!.values).to eq([nil])
+      expect(described_class.new.vet("198.51.100.1")).to be_present
+    end
+
     it "never shows credentials in match details" do
       stub_request(:get, "https://lists.example.com/raw").to_return(
         status: 200,
@@ -117,6 +136,32 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
       )
       expect(described_class.refresh!.values).to eq([nil])
       expect(a_request(:get, "http://metadata.internal/list")).not_to have_been_made
+    end
+  end
+
+  describe "tiers" do
+    before do
+      SiteSetting.vetter_enabled = true
+      SiteSetting.vetter_blocklists_enabled = true
+      SiteSetting.vetter_blocklist_urls = "https://lists.example.com/drop"
+      SiteSetting.vetter_screen_blocklist_urls = "https://lists.example.com/broad"
+      stub_request(:get, "https://lists.example.com/drop").to_return(
+        status: 200,
+        body: "198.51.100.0/24\n",
+      )
+      stub_request(:get, "https://lists.example.com/broad").to_return(
+        status: 200,
+        body: "198.51.100.0/24\n192.0.2.0/24\n",
+      )
+      described_class.refresh!
+    end
+
+    it "prefers the block tier when an IP is on both kinds of list" do
+      expect(described_class.new.vet("198.51.100.1").tier).to eq(:block)
+    end
+
+    it "uses the screen tier for IPs only on screen-tier lists" do
+      expect(described_class.new.vet("192.0.2.1").tier).to eq(:screen)
     end
   end
 

@@ -29,8 +29,20 @@ module ::DiscourseVetter
           SiteSetting.vetter_blocklists_enabled && urls.any?
         end
 
+        # All configured lists, block tier first: { url => :block | :screen }.
+        def lists
+          result = {}
+          split(SiteSetting.vetter_blocklist_urls).each { |url| result[url] = :block }
+          split(SiteSetting.vetter_screen_blocklist_urls).each { |url| result[url] ||= :screen }
+          result
+        end
+
         def urls
-          SiteSetting.vetter_blocklist_urls.split("|").map(&:strip).reject(&:blank?)
+          lists.keys
+        end
+
+        def split(value)
+          value.to_s.split("|").map(&:strip).reject(&:blank?)
         end
 
         # Download every configured list. Returns { url => range count or nil on failure }.
@@ -203,7 +215,7 @@ module ::DiscourseVetter
         family = addr.ipv4? ? 4 : 6
         value = addr.to_i
 
-        self.class.urls.each do |url|
+        self.class.lists.each do |url, tier|
           ranges = self.class.ranges_for(url)&.dig(family)
           next if ranges.blank?
 
@@ -212,7 +224,9 @@ module ::DiscourseVetter
           candidate = idx.nil? ? ranges.last : (idx.zero? ? nil : ranges[idx - 1])
           next unless candidate && value <= candidate[1]
 
-          return Match.new(source: "Blocklist", detail: "listed on #{self.class.safe(url)}")
+          return(
+            Match.new(source: "Blocklist", tier: tier, detail: "listed on #{self.class.safe(url)}")
+          )
         end
         nil
       rescue StandardError => e

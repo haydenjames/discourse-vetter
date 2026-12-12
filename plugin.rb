@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.2.0
+# version: 0.3.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -62,7 +62,8 @@ after_initialize do
 
   # Download blocklists right away when the list of URLs changes.
   on(:site_setting_changed) do |name, _old, _new|
-    next unless name.to_s == "vetter_blocklist_urls" || name.to_s == "vetter_blocklists_enabled"
+    watched = %w[vetter_blocklist_urls vetter_screen_blocklist_urls vetter_blocklists_enabled]
+    next if watched.exclude?(name.to_s)
     next unless SiteSetting.vetter_enabled && SiteSetting.vetter_blocklists_enabled
 
     Jobs.enqueue(:vetter_refresh_blocklists)

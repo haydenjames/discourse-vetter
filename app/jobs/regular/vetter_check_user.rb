@@ -44,20 +44,21 @@ module ::Jobs
 
       return if matches.empty?
 
-      action = SiteSetting.vetter_action
+      tier = matches.any?(&:block?) ? :block : :screen
+
       outcome =
-        case action
-        when "review"
-          silenced = silence(user, matches)
-          queue_for_review(user)
+        if SiteSetting.vetter_dry_run
+          "dry run: would #{tier == :block ? "silence and queue for review" : "queue for review"}"
+        elsif tier == :block
+          silenced = silence(user, matches.select(&:block?))
+          queue_for_review(user, :vetter_flagged)
           silenced ? "silenced and queued for review" : "queued for review (already silenced)"
-        when "silence"
-          silence(user, matches) ? "silenced" : "already silenced"
         else
-          "logged only"
+          queue_for_review(user, :vetter_screened)
+          "queued for review"
         end
 
-      log(user, ip, matches, action, outcome)
+      log(user, ip, matches, tier, outcome)
     end
 
     private
@@ -86,20 +87,20 @@ module ::Jobs
       !!silenced
     end
 
-    def log(user, ip, matches, action, outcome)
+    def log(user, ip, matches, tier, outcome)
       StaffActionLogger.new(Discourse.system_user).log_custom(
         "vetter_check",
         {
           username: user.username,
           ip: ip,
-          action: action,
+          tier: tier,
           outcome: outcome,
           matches: matches.map(&:to_s).join(" | "),
         },
       )
     end
 
-    def queue_for_review(user)
+    def queue_for_review(user, reason)
       reviewable =
         ReviewableUser.needs_review!(
           target: user,
@@ -115,14 +116,13 @@ module ::Jobs
 
       # Always explain why, even when a review item already existed
       # (for example when "must approve users" is on).
-      already_scored =
-        reviewable.reviewable_scores.exists?(reason: "vetter_flagged", status: :pending)
+      already_scored = reviewable.reviewable_scores.exists?(reason: reason.to_s, status: :pending)
       return if already_scored
 
       reviewable.add_score(
         Discourse.system_user,
         ReviewableScore.types[:needs_approval],
-        reason: :vetter_flagged,
+        reason: reason,
         force_review: true,
       )
     end

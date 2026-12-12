@@ -14,15 +14,21 @@ Spam accounts usually come from IP addresses and email addresses that other site
 | **StopForumSpam** | The sign-up **email** (sent only as an MD5 hash) and IP against a database of known forum spammers | Nothing |
 | **IP blocklists** | The sign-up IP against downloaded lists, refreshed daily and checked locally. Defaults to Spamhaus DROP; also works with CrowdSec "Raw IP List" URLs, FireHOL lists or any list with one IP or CIDR per line | Nothing |
 
-Each source can be switched on or off. If any enabled source flags a sign-up, the configured action is taken, and the staff log and review note say exactly which source matched and why, for example `StopForumSpam: email listed 14 times, confidence 96%`.
+Each source can be switched on or off. The staff log and review note say exactly which source matched, at which tier and why, for example `StopForumSpam (block): email listed 14 times, confidence 96%`.
 
 ## What it does
 
 - **Vets every new sign-up** in a background job, so registration is never slowed down.
-- **One action for all sources:**
-  - `log`: record only. Does **not** stop anyone.
-  - `review` (recommended): silence the account and add it to the review queue, where a moderator decides. Approving it lifts the silence; rejecting it deletes the account.
-  - `silence`: silence the account without adding it to the review queue.
+- **Two tiers**, so borderline sign-ups get a look and high-risk ones are stopped:
+
+  | Tier | AbuseIPDB score | StopForumSpam confidence | What happens |
+  |---|---|---|---|
+  | **Screen** | ≥ 10 | ≥ 25 | Added to the **review queue**. The user can still post. |
+  | **Block** | ≥ 75 | ≥ 75 | **Silenced** and added to the review queue. Approving lifts the silence; rejecting deletes the account. |
+  | Blocklist hit | | | Depends on the list: **block-tier lists** (Spamhaus DROP by default) or **screen-tier lists** (for broader lists such as CrowdSec or FireHOL) |
+
+  If several sources match, the strongest tier wins. All thresholds are settings.
+- **Dry run** (on by default): records which tier each sign-up would have hit, and does nothing else. Use it for a week or two, then turn it off.
 - **Reports blocked IPs** to AbuseIPDB when staff use **Delete spammer** or block a single IP under Screened IPs (optional, off by default).
 - **Fails open.** If a source is down, slow or out of quota, nobody is blocked.
 - **Saves quota** by caching AbuseIPDB results (24 hours by default). Blocklists cost no API calls at all.
@@ -50,8 +56,8 @@ Then rebuild: `./launcher rebuild app`.
 1. Create an AbuseIPDB API key at **abuseipdb.com → Account → API → Keys**. A separate key just for your forum makes it easy to revoke.
 2. In **Admin → Plugins → Vetter → Settings**, paste the key into `vetter abuseipdb api key` and enable `vetter enabled`.
 3. Optionally enable `vetter stopforumspam enabled` and `vetter blocklists enabled`.
-4. Leave `vetter action` on **log** for a week or two and check the staff action logs to see who would have been caught.
-5. **Then switch `vetter action` to `review` (recommended) or `silence`.** In `log` mode the plugin only records high-risk sign-ups; it does not stop them.
+4. Leave `vetter dry run` on for a week or two and check the staff action logs to see who would have been screened or blocked. The AbuseIPDB score of every checked sign-up is also saved, so you can see your real score spread.
+5. Adjust the thresholds if needed, then **turn `vetter dry run` off.** In dry run the plugin only records sign-ups; it does not stop anyone.
 
 ## Reporting spammers to AbuseIPDB
 
@@ -65,7 +71,7 @@ Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comm
 
 ## Blocklists
 
-`vetter blocklist urls` takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
+There are two list settings: `vetter blocklist urls` (block tier; Spamhaus DROP by default, which lists criminal networks) and `vetter screen blocklist urls` (screen tier; for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
 
 Only public `http`/`https` URLs are allowed (internal and private addresses are refused), and downloads stop at 20 MB.
 
@@ -73,17 +79,26 @@ Supported formats: one IP or CIDR per line (with `;`, `#` or `//` comments), and
 
 Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before enabling it.
 
+### Using CrowdSec lists
+
+1. In the CrowdSec Console, go to **Blocklists → Integrations** and create a **Raw IP List** integration. Copy the endpoint, username and password: they are shown only once.
+2. Subscribe the lists you want (for example *Firehol BotScout* and *CrowdSec Top Attackers Lite*) to that integration, not to your whole organization.
+3. Add the URL to `vetter screen blocklist urls` as `https://USERNAME:PASSWORD@admin.api.crowdsec.net/v1/integrations/ID/content`.
+
+On CrowdSec's free plan an integration may be downloaded **once every 24 hours**; faster pulls get HTTP 429. The plugin's daily download fits this, and on a 429 it keeps the previous copy. Use one integration per forum, and don't point a test site at the same integration.
+
 ## Settings
 
 | Setting | Default | |
 |---|---|---|
 | `vetter_enabled` | off | Master switch |
-| `vetter_action` | log | `log` (record only), `review` (silence + review queue) or `silence` |
+| `vetter_dry_run` | on | Record only, take no action |
 | `vetter_skip_invited_users` | on | Don't vet invited users |
 | `vetter_ip_allowlist` | | IPs or CIDR ranges to never check or report |
 | `vetter_abuseipdb_enabled` | on | Use AbuseIPDB (needs a key) |
 | `vetter_abuseipdb_api_key` | | Your API key (stored as a secret) |
-| `vetter_abuseipdb_score_threshold` | 75 | Flag at or above this score |
+| `vetter_abuseipdb_screen_threshold` | 10 | Screen tier at or above this score |
+| `vetter_abuseipdb_block_threshold` | 75 | Block tier at or above this score |
 | `vetter_abuseipdb_max_age_days` | 90 | Only count reports this recent |
 | `vetter_abuseipdb_cache_hours` | 24 | Cache results per IP (0 = off) |
 | `vetter_abuseipdb_report_blocked_ips` | off | Report IPs that staff block |
@@ -92,9 +107,11 @@ Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before
 | `vetter_stopforumspam_enabled` | off | Use StopForumSpam |
 | `vetter_stopforumspam_check_email` | on | Check the email (MD5 hash only) |
 | `vetter_stopforumspam_check_ip` | on | Check the IP |
-| `vetter_stopforumspam_confidence_threshold` | 50 | Flag at or above this confidence |
+| `vetter_stopforumspam_screen_threshold` | 25 | Screen tier at or above this confidence |
+| `vetter_stopforumspam_block_threshold` | 75 | Block tier at or above this confidence |
 | `vetter_blocklists_enabled` | off | Use IP blocklists |
-| `vetter_blocklist_urls` | Spamhaus DROP v4 + v6 | Lists to download daily |
+| `vetter_blocklist_urls` | Spamhaus DROP v4 + v6 | Block-tier lists, downloaded daily |
+| `vetter_screen_blocklist_urls` | | Screen-tier lists, downloaded daily |
 
 ## API limits
 

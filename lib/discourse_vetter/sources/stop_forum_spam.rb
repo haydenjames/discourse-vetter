@@ -47,16 +47,22 @@ module ::DiscourseVetter
         data = JSON.parse(response.body)
         return [] unless data["success"].to_i == 1
 
-        threshold = SiteSetting.vetter_stopforumspam_confidence_threshold
         matches = []
         { "emailhash" => "email", "ip" => "IP" }.each do |key, label|
           entry = data[key]
           next unless entry.is_a?(Hash) && entry["appears"].to_i == 1
           confidence = entry["confidence"].to_f
-          next if confidence < threshold
+          tier =
+            ::DiscourseVetter.tier_for(
+              confidence,
+              screen: SiteSetting.vetter_stopforumspam_screen_threshold,
+              block: SiteSetting.vetter_stopforumspam_block_threshold,
+            )
+          next if tier.nil?
 
           matches << Match.new(
             source: "StopForumSpam",
+            tier: tier,
             detail:
               "#{label} listed #{entry["frequency"].to_i} times, confidence #{confidence.round}%" \
                 "#{entry["lastseen"].present? ? ", last seen #{entry["lastseen"]}" : ""}",

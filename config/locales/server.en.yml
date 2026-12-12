@@ -1,13 +1,14 @@
 en:
   site_settings:
     vetter_enabled: "Enable discourse-vetter. New sign-ups are vetted in the background, so registration is never slowed down."
-    vetter_action: "What to do when any enabled source flags a new sign-up. 'log': record only, does NOT stop anyone; use it for a week or two to check what would be caught. 'review' (recommended): silence the account and add it to the review queue, where a moderator decides; approving it lifts the silence. 'silence': silence the account without adding it to the review queue."
+    vetter_dry_run: "Dry run (recommended for the first week or two): record which tier each flagged sign-up would hit in the staff action logs, but take NO action. Turn it off to start screening and blocking."
     vetter_skip_invited_users: "Do not vet users who joined through an invite."
     vetter_ip_allowlist: "IP addresses or CIDR ranges that are never checked or reported (for example your office or VPN)."
 
     vetter_abuseipdb_enabled: "Check each sign-up IP's abuse confidence score with AbuseIPDB. Needs an API key."
     vetter_abuseipdb_api_key: "Your AbuseIPDB API key (abuseipdb.com → Account → API → Keys). Free keys allow 1,000 checks and 1,000 reports per day; verified webmasters get 3,000."
-    vetter_abuseipdb_score_threshold: "Flag a sign-up when its IP's AbuseIPDB confidence score is at or above this value (1–100)."
+    vetter_abuseipdb_screen_threshold: "Screen tier: add the sign-up to the review queue (the user can still post) when its IP's AbuseIPDB confidence score is at or above this value."
+    vetter_abuseipdb_block_threshold: "Block tier: silence the sign-up and add it to the review queue when its IP's AbuseIPDB confidence score is at or above this value. Approving it in the review queue lifts the silence."
     vetter_abuseipdb_max_age_days: "Only count AbuseIPDB reports from this many days back."
     vetter_abuseipdb_cache_hours: "Cache each IP's AbuseIPDB result for this many hours to save API quota. 0 disables the cache."
     vetter_abuseipdb_report_blocked_ips: "Report an IP to AbuseIPDB when staff block it, for example with 'Delete spammer'. Requires a verified AbuseIPDB account: reports sent from an unverified account are rejected by AbuseIPDB."
@@ -17,14 +18,17 @@ en:
     vetter_stopforumspam_enabled: "Check each sign-up against StopForumSpam, a database of known forum spammers. No API key needed. Email addresses are sent only as an MD5 hash."
     vetter_stopforumspam_check_email: "Check the sign-up email address (sent as an MD5 hash). The most reliable StopForumSpam signal."
     vetter_stopforumspam_check_ip: "Check the sign-up IP address. More prone to false positives than email matches."
-    vetter_stopforumspam_confidence_threshold: "Flag a sign-up when StopForumSpam's confidence for the email or IP is at or above this value (1–100)."
+    vetter_stopforumspam_screen_threshold: "Screen tier: review queue when StopForumSpam's confidence for the email or IP is at or above this value."
+    vetter_stopforumspam_block_threshold: "Block tier: silence and review queue when StopForumSpam's confidence for the email or IP is at or above this value."
 
     vetter_blocklists_enabled: "Check each sign-up IP against downloaded IP blocklists (refreshed daily, checked locally, no per-sign-up API calls)."
-    vetter_blocklist_urls: "Plain-text or JSON IP/CIDR blocklists to download daily. Defaults to Spamhaus DROP (IPv4 and IPv6). Also works with CrowdSec 'Raw IP List' URLs, FireHOL lists, or any list with one IP or CIDR per line. Check each list's terms of use."
+    vetter_blocklist_urls: "Block tier: IP/CIDR blocklists whose hits are silenced and queued for review. Defaults to Spamhaus DROP (IPv4 and IPv6), which lists criminal networks. Downloaded daily, plain text or JSON, one IP or CIDR per line. Check each list's terms of use."
+    vetter_screen_blocklist_urls: "Screen tier: IP/CIDR blocklists whose hits are only added to the review queue. Use this for broader lists such as CrowdSec 'Raw IP List' URLs or FireHOL lists. URLs with user:password@ credentials work; credentials are never shown in logs."
 
   discourse_vetter:
     silence_reason: "New sign-up flagged by discourse-vetter: %{sources}."
 
   reviewables:
     reasons:
-      vetter_flagged: "This new user was flagged by discourse-vetter (AbuseIPDB, StopForumSpam or an IP blocklist). The matching source and details are in the staff action logs (custom type: vetter_check)."
+      vetter_flagged: "Block tier: discourse-vetter silenced this new user because AbuseIPDB, StopForumSpam or an IP blocklist reports them as high risk. Approving lifts the silence. Details are in the staff action logs (custom type: vetter_check)."
+      vetter_screened: "Screen tier: discourse-vetter flagged this new user for a look (AbuseIPDB, StopForumSpam or an IP blocklist reports some risk). They can still post. Details are in the staff action logs (custom type: vetter_check)."
