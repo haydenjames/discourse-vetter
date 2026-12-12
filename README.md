@@ -36,6 +36,15 @@ Each source can be switched on or off. The staff log and review note say exactly
 
 Flagged sign-ups are recorded in **Admin → Logs → Staff Actions** (custom type `vetter_check`). Successful AbuseIPDB reports are logged as `vetter_report`.
 
+## Performance
+
+- **Browsing: no effect.** The plugin runs no code on page loads and ships no JavaScript or CSS to visitors. The only addition outside its background jobs is one extra field in the data the admin user page receives.
+- **Signing up: no added delay.** When someone registers, Discourse saves the account and the plugin only queues a background job (a single Redis write, well under a millisecond). The new member sees the same speed as before; all checks run afterwards in the background.
+- **The background check:** up to two web requests (AbuseIPDB and StopForumSpam, typically 0.1–0.3 s each, 5 s timeout), with AbuseIPDB results cached per IP. Blocklists cost no web requests: they are checked in memory with a binary search, in microseconds.
+- **Once a day:** each blocklist is downloaded, merged and stored. Spamhaus DROP is about 100 KB.
+- **Memory and storage:** a few hundred KB per Sidekiq process for cached blocklists, and well under 1 MB in Redis for typical lists.
+- **Sign-up floods:** during a large bot sign-up wave, each check can hold a Sidekiq worker for up to about 10 seconds if a lookup service is slow. The timeouts and the IP cache limit this, and if your AbuseIPDB daily quota runs out the plugin fails open while StopForumSpam and blocklists keep working.
+
 ## Installation
 
 Follow the [standard plugin install guide](https://meta.discourse.org/t/install-plugins-on-a-self-hosted-site/19157). Add to `app.yml`:
