@@ -110,7 +110,7 @@ Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comm
 
 On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
 
-Only public `http`/`https` URLs are allowed (internal and private addresses are refused), and downloads stop at 20 MB.
+Only public `http`/`https` URLs are allowed (internal and private addresses are refused), and downloads stop at 20 MB. Redirects are not followed, so use the list's direct URL.
 
 Supported formats: one IP or CIDR per line (with `;`, `#` or `//` comments), and Spamhaus-style NDJSON (`{"cidr": "..."}` per line). URLs with credentials, such as CrowdSec raw IP lists (`https://user:password@...`), work, and credentials and query strings are never shown in logs.
 
@@ -121,6 +121,8 @@ Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before
 1. In the CrowdSec Console, go to **Blocklists → Integrations** and create a **Raw IP List** integration. Copy the endpoint, username and password: they are shown only once.
 2. Subscribe the lists you want (for example *Firehol BotScout* and *CrowdSec Top Attackers Lite*) to that integration, not to your whole organization.
 3. Add the URL to `vetter review blocklist urls` as `https://USERNAME:PASSWORD@admin.api.crowdsec.net/v1/integrations/ID/content`.
+
+The password is never shown in logs or on the Status tab, but Discourse stores list settings as plain text and shows them to admins in the settings, so use an integration credential created just for this.
 
 On CrowdSec's free plan an integration may be downloaded **once every 24 hours**; faster pulls get HTTP 429. The plugin's daily download fits this, and on a 429 it keeps the previous copy. Use one integration per forum, and don't point a test site at the same integration.
 

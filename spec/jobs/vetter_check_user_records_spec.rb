@@ -113,6 +113,15 @@ RSpec.describe Jobs::VetterCheckUser do
       expect(ReviewableUser.find_by(target: user)).to be_present
     end
 
+    it "also explain a hosting IP when the score only reached review" do
+      SiteSetting.vetter_review_datacenter_ips = true
+      stub_abuseipdb(20, usage: "Data Center/Web Hosting/Transit")
+      described_class.new.execute(user_id: user.id)
+      check = DiscourseVetter::Check.last
+      expect(check.tier).to eq("review")
+      expect(check.matches).to include("AbuseIPDB (review): score 20%").and include("data center")
+    end
+
     it "leave home connections alone" do
       SiteSetting.vetter_review_datacenter_ips = true
       stub_abuseipdb(0, usage: "Fixed Line ISP")

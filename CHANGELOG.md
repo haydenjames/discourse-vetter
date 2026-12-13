@@ -13,6 +13,7 @@ All notable changes to discourse-vetter. Versions follow [Semantic Versioning](h
 ### Fixed
 - Changing the IP list URLs could download only the old lists, because the download sometimes ran before the background worker saw the new setting. It now waits a few seconds.
 - Long IPv6 addresses made the Sign-ups table too wide.
+- When a low AbuseIPDB score already sent a sign-up to review, the data center reason is now shown as well.
 
 ### Upgrading from 0.5.0
 - A migration adds three columns to `discourse_vetter_checks`. IP history is on after upgrading; turn off `vetter review deleted ips` if you don't want it.

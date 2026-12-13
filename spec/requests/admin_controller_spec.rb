@@ -117,6 +117,26 @@ RSpec.describe DiscourseVetter::AdminController do
       expect(response.parsed_body["tier"]).to be_nil
     end
 
+    it "checks an email on its own" do
+      SiteSetting.vetter_stopforumspam_enabled = true
+      stub_request(:get, %r{https://api\.stopforumspam\.org/api}).to_return(
+        status: 200,
+        body: { success: 1, emailhash: { appears: 1, frequency: 9, confidence: 90 } }.to_json,
+      )
+      post "/admin/plugins/discourse-vetter/api/test.json", params: { email: "x@example.com" }
+      json = response.parsed_body
+      expect(json["tier"]).to eq("silence")
+      expect(json["email"]).to eq(true)
+      expect(a_request(:get, %r{api\.abuseipdb\.com})).not_to have_been_made
+    end
+
+    it "does not look up allowlisted IPs" do
+      SiteSetting.vetter_ip_allowlist = "203.0.113.0/24"
+      post "/admin/plugins/discourse-vetter/api/test.json", params: { ip: "203.0.113.9" }
+      expect(response.parsed_body["note"]).to eq("allowlisted")
+      expect(a_request(:get, %r{api\.abuseipdb\.com})).not_to have_been_made
+    end
+
     it "rejects invalid input" do
       post "/admin/plugins/discourse-vetter/api/test.json", params: { ip: "nope" }
       expect(response.status).to eq(400)

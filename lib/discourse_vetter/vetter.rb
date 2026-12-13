@@ -25,8 +25,13 @@ module ::DiscourseVetter
       if ip && Sources::Abuseipdb.enabled?
         source = Sources::Abuseipdb.new
         abuseipdb = source.check(ip)
-        match = source.match_for(abuseipdb) || source.datacenter_match_for(abuseipdb)
+        match = source.match_for(abuseipdb)
         matches << match if match
+        # Also say it's a hosting IP when the score only reached review tier.
+        unless match&.silence?
+          datacenter = source.datacenter_match_for(abuseipdb)
+          matches << datacenter if datacenter
+        end
       end
 
       if Sources::StopForumSpam.enabled? && (ip || email.present?)

@@ -69,7 +69,7 @@ module ::DiscourseVetter
       DATACENTER_USAGE = "Data Center/Web Hosting/Transit"
 
       # Review-tier match for hosting / data-center IPs, if that option is on.
-      # Only used when the score itself didn't match.
+      # Not added when the score alone already means silence.
       def datacenter_match_for(result)
         return nil unless SiteSetting.vetter_review_datacenter_ips
         return nil if result.nil? || result.is_whitelisted

@@ -22,7 +22,7 @@ en:
 
     vetter_blocklists_enabled: "Check sign-up IPs against downloaded IP lists. Lists are refreshed daily and checked on your server, with no lookups per sign-up."
     vetter_silence_blocklist_urls: "Lists whose IPs are silenced and sent to the review queue. Defaults to Spamhaus DROP, a short list of criminal networks. One URL per entry; each list has one IP or range per line."
-    vetter_review_blocklist_urls: "Lists whose IPs are only sent to the review queue. Use this for broader lists, such as a CrowdSec 'Raw IP List' URL (https://USERNAME:PASSWORD@admin.api.crowdsec.net/...). Passwords in URLs are never shown in logs."
+    vetter_review_blocklist_urls: "Lists whose IPs are only sent to the review queue. Use this for broader lists, such as a CrowdSec 'Raw IP List' URL (https://USERNAME:PASSWORD@admin.api.crowdsec.net/...). Passwords in URLs are never shown in logs or on the Status tab, but like all list settings they are stored as plain text and visible to admins here, so use a dedicated, read-only list credential."
 
     vetter_report_blocked_ips: "Report an IP to AbuseIPDB when staff block it, for example with 'Delete spammer'. Needs the AbuseIPDB key (AbuseIPDB tab) and a verified AbuseIPDB account; reports from unverified accounts are rejected."
     vetter_report_categories: "AbuseIPDB category numbers for reports. Defaults: 10 (Web Spam) and 12 (Blog Spam). See abuseipdb.com/categories."
