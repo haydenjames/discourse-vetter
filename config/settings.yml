@@ -14,6 +14,9 @@ discourse_vetter:
     type: list
     list_type: simple
     client: false
+  vetter_review_deleted_ips:
+    default: true
+    client: false
 
   # AbuseIPDB
   vetter_abuseipdb_api_key:
@@ -31,6 +34,10 @@ discourse_vetter:
     default: 75
     min: 1
     max: 100
+    client: false
+    area: "vetter_abuseipdb"
+  vetter_review_datacenter_ips:
+    default: false
     client: false
     area: "vetter_abuseipdb"
   vetter_abuseipdb_max_age_days:

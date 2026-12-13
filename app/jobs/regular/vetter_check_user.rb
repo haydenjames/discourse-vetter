@@ -55,6 +55,9 @@ module ::Jobs
         outcome: outcome,
         matches: vetted.matches.map(&:to_s).join(" | ").presence,
         abuseipdb_score: vetted.abuseipdb_score,
+        usage_type: vetted.abuseipdb&.usage_type&.truncate(100),
+        isp: vetted.abuseipdb&.isp&.truncate(200),
+        country_code: vetted.abuseipdb&.country_code&.truncate(10),
         dry_run: SiteSetting.vetter_dry_run,
       )
     rescue StandardError => e

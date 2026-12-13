@@ -33,6 +33,9 @@ en:
           deleted: "deleted"
           review_item: "Review item"
           load_more: "Load more"
+          show_ip: "Show"
+          show_all_ips: "Show all IPs"
+          hide_ips: "Hide IPs"
           empty: "No sign-ups checked yet."
           empty_filter: "No sign-ups match this filter."
         status_page:

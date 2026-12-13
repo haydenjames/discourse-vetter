@@ -10,9 +10,10 @@ Spam accounts usually come from IP addresses and email addresses that other site
 
 | Source | What it checks | Needs |
 |---|---|---|
-| **AbuseIPDB** | The sign-up IP's abuse confidence score (main check) | Free API key |
+| **AbuseIPDB** | The sign-up IP's abuse confidence score, and optionally whether it's a data center or hosting IP | Free API key |
 | **StopForumSpam** | The sign-up **email** (sent only as an MD5 hash) and IP against a database of known forum spammers | Nothing |
 | **IP blocklists** | The sign-up IP against downloaded lists, refreshed daily and checked locally. Defaults to Spamhaus DROP; also works with CrowdSec "Raw IP List" URLs, FireHOL lists or any list with one IP or CIDR per line | Nothing |
+| **IP history** | Whether the sign-up IP was used by an account that staff deleted in the last 180 days, from Discourse's own logs | Nothing |
 
 Each source can be switched on or off. The staff log and review note say exactly which source matched, at which tier and why, for example `StopForumSpam (silence): email listed 14 times, confidence 96%`.
 
@@ -26,6 +27,8 @@ Each source can be switched on or off. The staff log and review note say exactly
   | **Review** | ≥ 10 | ≥ 25 | Added to the **review queue**. The user can still post. |
   | **Silence** | ≥ 75 | ≥ 75 | **Silenced** and added to the review queue. Approving lifts the silence; rejecting deletes the account. |
   | IP list hit | | | Depends on the list: **silence lists** (Spamhaus DROP by default) or **review lists** (for broader lists such as CrowdSec or FireHOL) |
+  | IP history | | | **Review**: the IP was used by an account that staff deleted in the last 180 days (on by default) |
+  | Data center IP | | | **Review**: AbuseIPDB classes the IP as data center or hosting, such as Vultr, DigitalOcean or AWS (off by default) |
 
   If several sources match, the strongest tier wins. All thresholds are settings.
 - **Dry run** (on by default): records which tier each sign-up would have hit, and does nothing else. Use it for a week or two, then turn it off.
@@ -38,7 +41,7 @@ Each source can be switched on or off. The staff log and review note say exactly
 
 **Admin → Plugins → Vetter** has these tabs:
 
-- **Sign-ups**: every sign-up the plugin has checked, newest first, including clean ones. Each row shows the IP, the AbuseIPDB score, the result (clean, review or silence), what happened, which sources matched and why, and links to the user and their review item. Filter by all, flagged, review or silence. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
+- **Sign-ups**: every sign-up the plugin has checked, newest first, including clean ones. Each row shows the network type, provider and country, the AbuseIPDB score, the result (clean, review or silence), what happened, which sources matched and why, and links to the user and their review item. IPs are hidden until you click **Show** (or **Show all IPs**); a shown IP has Discourse's own **IP Lookup** button next to it. Filter by all, flagged, review or silence. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
 - **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; and, for each IP list, its number of entries, when it was last downloaded and any download error.
 - **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.
 - **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**: the settings for each part. **Settings** lists everything.
@@ -129,9 +132,11 @@ On CrowdSec's free plan an integration may be downloaded **once every 24 hours**
 | Settings | `vetter_dry_run` | on | Record only, take no action |
 | Settings | `vetter_skip_invited_users` | on | Don't vet invited users |
 | Settings | `vetter_ip_allowlist` | | IPs or ranges to never check or report |
+| Settings | `vetter_review_deleted_ips` | on | Review sign-ups whose IP was used by an account staff deleted in the last 180 days |
 | AbuseIPDB | `vetter_abuseipdb_api_key` | | Your API key (stored as a secret). Checks are on when set. |
 | AbuseIPDB | `vetter_abuseipdb_review_score` | 10 | Review at or above this score |
 | AbuseIPDB | `vetter_abuseipdb_silence_score` | 75 | Silence at or above this score |
+| AbuseIPDB | `vetter_review_datacenter_ips` | off | Review sign-ups from data center or hosting IPs, whatever their score |
 | AbuseIPDB | `vetter_abuseipdb_max_age_days` | 90 | Only count reports this recent |
 | AbuseIPDB | `vetter_abuseipdb_cache_hours` | 24 | Cache results per IP (0 = off) |
 | StopForumSpam | `vetter_stopforumspam_enabled` | off | Use StopForumSpam |

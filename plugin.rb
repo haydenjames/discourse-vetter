@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.5.0
+# version: 0.6.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -26,6 +26,7 @@ after_initialize do
   require_relative "lib/discourse_vetter/sources/abuseipdb"
   require_relative "lib/discourse_vetter/sources/stop_forum_spam"
   require_relative "lib/discourse_vetter/sources/blocklists"
+  require_relative "lib/discourse_vetter/sources/history"
   require_relative "lib/discourse_vetter/vetter"
   require_relative "app/models/discourse_vetter/check"
   require_relative "app/controllers/discourse_vetter/admin_controller"
@@ -99,7 +100,8 @@ after_initialize do
     next if watched.exclude?(name.to_s)
     next unless SiteSetting.vetter_enabled && SiteSetting.vetter_blocklists_enabled
 
-    Jobs.enqueue(:vetter_refresh_blocklists)
+    # A short delay lets Sidekiq see the new setting value first.
+    Jobs.enqueue_in(10.seconds, :vetter_refresh_blocklists)
   end
 
   add_to_serializer(:admin_detailed_user, :vetter_matches) do

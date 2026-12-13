@@ -25,14 +25,38 @@
     margin-bottom: 1em;
   }
 
-  .vetter-ip,
+  .vetter-ip-value,
   .vetter-url {
     font-family: var(--d-font-family--monospace);
     font-size: var(--font-down-1);
   }
 
   .vetter-ip {
-    white-space: nowrap;
+    max-width: 14em;
+
+    .vetter-ip-value {
+      display: block;
+      margin-bottom: 0.25em;
+    }
+
+    &.--v4 .vetter-ip-value {
+      white-space: nowrap;
+    }
+
+    &.--v6 .vetter-ip-value {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .vetter-toggle-ips {
+    margin-left: auto;
+  }
+
+  .vetter-network {
+    font-family: var(--font-family);
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+    white-space: normal;
   }
 
   .vetter-url {

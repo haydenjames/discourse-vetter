@@ -10,6 +10,7 @@ import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import dFormatDate from "discourse/ui-kit/helpers/d-format-date";
 import { i18n } from "discourse-i18n";
+import { networkLabel } from "./vetter-signups";
 
 // Status tab: mode, recent numbers, source health, and a test box.
 export default class VetterStatus extends Component {
@@ -60,6 +61,10 @@ export default class VetterStatus extends Component {
   get testTierClass() {
     const tier = this.testResult?.tier;
     return tier ? `--${tier}` : "--clean";
+  }
+
+  get testNetwork() {
+    return this.testResult ? networkLabel(this.testResult) : "";
   }
 
   get testNote() {
@@ -233,6 +238,9 @@ export default class VetterStatus extends Component {
                   <span class="vetter-note">AbuseIPDB
                     {{this.testResult.abuseipdb_score}}%</span>
                 {{/unless}}
+                {{#if this.testNetwork}}
+                  <span class="vetter-note">{{this.testNetwork}}</span>
+                {{/if}}
                 {{#each this.testResult.matches as |m|}}
                   <div class="vetter-match">{{m.source}}
                     ({{m.tier}}):

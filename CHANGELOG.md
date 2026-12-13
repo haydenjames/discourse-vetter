@@ -2,6 +2,21 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.6.0] - 2026-12-13
+
+### Added
+- **Data center IPs** (`vetter_review_datacenter_ips`, off by default): sends sign-ups from data center or hosting IPs, as classed by AbuseIPDB, to the review queue whatever their score. Review only, because some real people sign up from a VPS or VPN.
+- **IP history** (`vetter_review_deleted_ips`, on by default): sends a sign-up to the review queue when its IP was used by an account that staff deleted in the last 180 days. Automatic clean-ups of abandoned accounts don't count. Uses Discourse's own logs, so it also covers deletions from before the plugin was installed.
+- The Sign-ups tab and the test box show each IP's network type, provider and country.
+- IPs on the Sign-ups tab are hidden until you click **Show** or **Show all IPs**. A shown IP has Discourse's **IP Lookup** button next to it (location and other accounts on that IP).
+
+### Fixed
+- Changing the IP list URLs could download only the old lists, because the download sometimes ran before the background worker saw the new setting. It now waits a few seconds.
+- Long IPv6 addresses made the Sign-ups table too wide.
+
+### Upgrading from 0.5.0
+- A migration adds three columns to `discourse_vetter_checks`. IP history is on after upgrading; turn off `vetter review deleted ips` if you don't want it.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

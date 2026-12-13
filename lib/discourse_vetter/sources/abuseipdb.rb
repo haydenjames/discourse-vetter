@@ -66,6 +66,24 @@ module ::DiscourseVetter
         )
       end
 
+      DATACENTER_USAGE = "Data Center/Web Hosting/Transit"
+
+      # Review-tier match for hosting / data-center IPs, if that option is on.
+      # Only used when the score itself didn't match.
+      def datacenter_match_for(result)
+        return nil unless SiteSetting.vetter_review_datacenter_ips
+        return nil if result.nil? || result.is_whitelisted
+        return nil unless result.usage_type == DATACENTER_USAGE
+
+        where = [result.isp, result.country_code].compact_blank.join(", ")
+        Match.new(
+          source: "AbuseIPDB",
+          tier: :review,
+          detail:
+            "data center or hosting IP#{where.present? ? " (#{where})" : ""}, score #{result.score}%",
+        )
+      end
+
       def check(ip, max_age_days: SiteSetting.vetter_abuseipdb_max_age_days)
         cached = read_cache(ip)
         return cached if cached

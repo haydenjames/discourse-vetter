@@ -2,6 +2,7 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { fn } from "@ember/helper";
 import { action } from "@ember/object";
+import IpLookup from "discourse/admin/components/ip-lookup";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import getURL from "discourse/lib/get-url";
@@ -12,12 +13,22 @@ import { i18n } from "discourse-i18n";
 
 const FILTERS = ["all", "flagged", "review", "silence"];
 
+// "Data Center/Web Hosting/Transit", "Vultr Holdings LLC", "US"
+// → "Data Center · Vultr Holdings LLC · US"
+export function networkLabel(c) {
+  return [c.usage_type?.split("/")[0], c.isp, c.country_code]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 // Sign-ups tab: one row per vetted sign-up, newest first.
 export default class VetterSignups extends Component {
   @tracked filter = "all";
   @tracked checks = [];
   @tracked total = 0;
   @tracked loading = false;
+  @tracked showAllIps = false;
+  @tracked revealed = new Set();
 
   constructor() {
     super(...arguments);
@@ -42,6 +53,9 @@ export default class VetterSignups extends Component {
         ? i18n(`admin.vetter.tier_${c.tier}`)
         : i18n("admin.vetter.clean"),
       resultClass: c.tier ? `--${c.tier}` : "--clean",
+      ipClass: c.ip_address?.includes(":") ? "--v6" : "--v4",
+      ipShown: this.showAllIps || this.revealed.has(c.id),
+      network: networkLabel(c),
     }));
   }
 
@@ -77,6 +91,20 @@ export default class VetterSignups extends Component {
     this.load();
   }
 
+  // IPs are hidden until asked for, like Discourse's own admin pages.
+  @action
+  revealIp(id) {
+    this.revealed = new Set([...this.revealed, id]);
+  }
+
+  @action
+  toggleAllIps() {
+    this.showAllIps = !this.showAllIps;
+    if (!this.showAllIps) {
+      this.revealed = new Set();
+    }
+  }
+
   @action
   loadMore() {
     this.load(true);
@@ -98,6 +126,16 @@ export default class VetterSignups extends Component {
             "admin.vetter.signups_page.total"
             count=this.total
           }}</span>
+        <DButton
+          @icon={{if this.showAllIps "far-eye-slash" "far-eye"}}
+          @label={{if
+            this.showAllIps
+            "admin.vetter.signups_page.hide_ips"
+            "admin.vetter.signups_page.show_all_ips"
+          }}
+          @action={{this.toggleAllIps}}
+          class="btn-default btn-small vetter-toggle-ips"
+        />
       </div>
 
       {{#if this.rows.length}}
@@ -139,7 +177,30 @@ export default class VetterSignups extends Component {
                       ({{i18n "admin.vetter.signups_page.deleted"}})</span>
                   {{/if}}
                 </td>
-                <td class="d-table__cell vetter-ip">{{row.ip_address}}</td>
+                <td class="d-table__cell vetter-ip {{row.ipClass}}">
+                  {{#if row.ip_address}}
+                    {{#if row.ipShown}}
+                      <span class="vetter-ip-value">{{row.ip_address}}</span>
+                      {{#if row.user_id}}
+                        <IpLookup
+                          @ip={{row.ip_address}}
+                          @userId={{row.user_id}}
+                          @ipType="registration"
+                        />
+                      {{/if}}
+                    {{else}}
+                      <DButton
+                        @icon="far-eye"
+                        @label="admin.vetter.signups_page.show_ip"
+                        @action={{fn this.revealIp row.id}}
+                        class="btn-default btn-small vetter-show-ip"
+                      />
+                    {{/if}}
+                  {{/if}}
+                  {{#if row.network}}
+                    <div class="vetter-network">{{row.network}}</div>
+                  {{/if}}
+                </td>
                 <td class="d-table__cell">
                   {{#if (eq row.abuseipdb_score null)}}
                     –

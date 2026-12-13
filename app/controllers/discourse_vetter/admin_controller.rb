@@ -45,6 +45,9 @@ module ::DiscourseVetter
                      outcome: c.outcome,
                      matches: c.matches.to_s.split(" | "),
                      abuseipdb_score: c.abuseipdb_score,
+                     usage_type: c.usage_type,
+                     isp: c.isp,
+                     country_code: c.country_code,
                      dry_run: c.dry_run,
                      reviewable_id: reviewables[c.user_id],
                    }
@@ -114,7 +117,8 @@ module ::DiscourseVetter
       end
       raise Discourse::InvalidParameters.new(:ip) if ip_param.blank? && email.blank?
 
-      vetted = ip || email ? Vetter.run(ip: ip, email: email) : Vetter::Result.new(matches: [])
+      vetted =
+        ip || email ? Vetter.run(ip: ip, email: email) : Vetter::Result.new(matches: [], abuseipdb: nil)
 
       render json: {
                ip: ip_param.presence,
@@ -122,6 +126,9 @@ module ::DiscourseVetter
                note: note,
                tier: vetted.tier,
                abuseipdb_score: vetted.abuseipdb_score,
+               usage_type: vetted.abuseipdb&.usage_type,
+               isp: vetted.abuseipdb&.isp,
+               country_code: vetted.abuseipdb&.country_code,
                matches:
                  vetted.matches.map { |m| { source: m.source, tier: m.tier, detail: m.detail } },
                dry_run: SiteSetting.vetter_dry_run,

@@ -11,14 +11,22 @@ RSpec.describe Jobs::VetterCheckUser do
     SiteSetting.vetter_blocklists_enabled = false
   end
 
-  def stub_abuseipdb(score)
+  def stub_abuseipdb(score, usage: "Fixed Line ISP", isp: "Example ISP", country: "US")
     stub_request(:get, %r{https://api\.abuseipdb\.com/api/v2/check}).to_return(
       status: 200,
       headers: {
         "X-RateLimit-Limit" => "1000",
         "X-RateLimit-Remaining" => "987",
       },
-      body: { data: { abuseConfidenceScore: score, totalReports: 1 } }.to_json,
+      body: {
+        data: {
+          abuseConfidenceScore: score,
+          totalReports: 1,
+          usageType: usage,
+          isp: isp,
+          countryCode: country,
+        },
+      }.to_json,
     )
   end
 
@@ -72,5 +80,99 @@ RSpec.describe Jobs::VetterCheckUser do
     Jobs::VetterCleanupChecks.new.execute({})
     expect(DiscourseVetter::Check.exists?(old.id)).to eq(false)
     expect(DiscourseVetter::Check.exists?(recent.id)).to eq(true)
+  end
+
+  it "stores the network type, provider and country" do
+    stub_abuseipdb(0, usage: "Data Center/Web Hosting/Transit", isp: "Vultr Holdings LLC")
+    described_class.new.execute(user_id: user.id)
+    expect(DiscourseVetter::Check.last).to have_attributes(
+      usage_type: "Data Center/Web Hosting/Transit",
+      isp: "Vultr Holdings LLC",
+      country_code: "US",
+    )
+  end
+
+  describe "data center IPs" do
+    before { SiteSetting.vetter_dry_run = false }
+
+    it "are not flagged by default" do
+      stub_abuseipdb(0, usage: "Data Center/Web Hosting/Transit")
+      described_class.new.execute(user_id: user.id)
+      expect(DiscourseVetter::Check.last.tier).to be_nil
+    end
+
+    it "are sent to review when the option is on" do
+      SiteSetting.vetter_review_datacenter_ips = true
+      stub_abuseipdb(0, usage: "Data Center/Web Hosting/Transit", isp: "Vultr Holdings LLC")
+      described_class.new.execute(user_id: user.id)
+
+      check = DiscourseVetter::Check.last
+      expect(check.tier).to eq("review")
+      expect(check.matches).to include("data center or hosting IP (Vultr Holdings LLC, US)")
+      expect(user.silenced?).to eq(false)
+      expect(ReviewableUser.find_by(target: user)).to be_present
+    end
+
+    it "leave home connections alone" do
+      SiteSetting.vetter_review_datacenter_ips = true
+      stub_abuseipdb(0, usage: "Fixed Line ISP")
+      described_class.new.execute(user_id: user.id)
+      expect(DiscourseVetter::Check.last.tier).to be_nil
+    end
+
+    it "still silence on a high score" do
+      SiteSetting.vetter_review_datacenter_ips = true
+      stub_abuseipdb(90, usage: "Data Center/Web Hosting/Transit")
+      described_class.new.execute(user_id: user.id)
+      expect(DiscourseVetter::Check.last.tier).to eq("silence")
+      expect(DiscourseVetter::Check.last.matches).not_to include("data center")
+    end
+  end
+
+  describe "IP history" do
+    fab!(:admin)
+
+    before do
+      SiteSetting.vetter_dry_run = false
+      stub_abuseipdb(0)
+    end
+
+    def deletion(by:, ip: "203.0.113.50", at: 1.day.ago)
+      UserHistory.create!(
+        action: UserHistory.actions[:delete_user],
+        acting_user_id: by.id,
+        ip_address: ip,
+        details: "id: 999\nusername: oldspammer",
+        created_at: at,
+      )
+    end
+
+    it "sends a sign-up to review when staff deleted an account with the same IP" do
+      deletion(by: admin)
+      described_class.new.execute(user_id: user.id)
+      check = DiscourseVetter::Check.last
+      expect(check.tier).to eq("review")
+      expect(check.matches).to include("History (review): IP used by oldspammer, deleted by staff")
+    end
+
+    it "ignores automatic deletions by the system" do
+      deletion(by: Discourse.system_user)
+      described_class.new.execute(user_id: user.id)
+      expect(DiscourseVetter::Check.last.tier).to be_nil
+    end
+
+    it "ignores deletions older than 180 days and other IPs" do
+      deletion(by: admin, at: 181.days.ago)
+      deletion(by: admin, ip: "198.51.100.7")
+      described_class.new.execute(user_id: user.id)
+      expect(DiscourseVetter::Check.last.tier).to be_nil
+    end
+
+    it "can be turned off" do
+      SiteSetting.vetter_review_deleted_ips = false
+      deletion(by: admin)
+      described_class.new.execute(user_id: user.id)
+      expect(DiscourseVetter::Check.last.tier).to be_nil
+    end
   end
 end

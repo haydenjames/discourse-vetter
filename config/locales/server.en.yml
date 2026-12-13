@@ -5,6 +5,9 @@ en:
     vetter_skip_invited_users: "Don't vet people who join through an invite from a member."
     vetter_ip_allowlist: "IP addresses or ranges (for example 203.0.113.0/24) that are never checked or reported, such as your own office or VPN."
 
+    vetter_review_deleted_ips: "Send a sign-up to the review queue when its IP was used by an account that staff deleted in the last 180 days. Automatic clean-ups of abandoned accounts don't count. Tip: for clear spammers use 'Delete and block' instead, which stops that IP signing up at all."
+    vetter_review_datacenter_ips: "Send sign-ups from data center or hosting IPs (cloud servers such as Vultr, DigitalOcean or AWS, as classified by AbuseIPDB) to the review queue, even with a low score. Bots often sign up from these, but some real people use a VPS or VPN, so this only ever queues for review."
+
     vetter_abuseipdb_api_key: "Your AbuseIPDB API key, from abuseipdb.com → Account → API → Keys. AbuseIPDB checks are on whenever a key is entered. Free keys allow 1,000 checks a day."
     vetter_abuseipdb_review_score: "Send the sign-up to the review queue (they can still post) when AbuseIPDB scores their IP at or above this, out of 100."
     vetter_abuseipdb_silence_score: "Silence the sign-up and send it to the review queue when AbuseIPDB scores their IP at or above this, out of 100. Approving them in the review queue lifts the silence."
@@ -30,5 +33,5 @@ en:
 
   reviewables:
     reasons:
-      vetter_flagged: "Silenced by discourse-vetter: AbuseIPDB, StopForumSpam or an IP list reports this sign-up as high risk. Approving lifts the silence. Details: Admin → Logs → Staff Actions (vetter_check)."
-      vetter_screened: "Flagged for review by discourse-vetter: AbuseIPDB, StopForumSpam or an IP list reports some risk. This user can still post. Details: Admin → Logs → Staff Actions (vetter_check)."
+      vetter_flagged: "Silenced by discourse-vetter: AbuseIPDB, StopForumSpam or an IP list reports this sign-up as high risk. Approving lifts the silence. Details: Admin → Plugins → Vetter → Sign-ups."
+      vetter_screened: "Flagged for review by discourse-vetter: AbuseIPDB, StopForumSpam, an IP list or the forum's own history reports some risk. This user can still post. Details: Admin → Plugins → Vetter → Sign-ups."
