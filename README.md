@@ -27,7 +27,7 @@ Each source can be switched on or off. The staff log and review note say exactly
   | **Review** | ≥ 10 | ≥ 25 | Added to the **review queue**. The user can still post. |
   | **Silence** | ≥ 75 | ≥ 75 | **Silenced** and added to the review queue. Approving lifts the silence; rejecting deletes the account. |
   | IP list hit | | | Depends on the list: **silence lists** (Spamhaus DROP by default) or **review lists** (for broader lists such as CrowdSec or FireHOL) |
-  | IP history | | | **Review**: the IP was used by an account that staff deleted in the last 180 days (on by default) |
+  | IP history | | | **Review**: the IP was used by an account that staff deleted in the last 180 days (on by default). Discourse logs the deleted account's last-used IP, so a return from a different IP isn't matched. |
   | Data center IP | | | **Review**: AbuseIPDB classes the IP as data center or hosting, such as Vultr, DigitalOcean or AWS (off by default) |
 
   If several sources match, the strongest tier wins. All thresholds are settings.
