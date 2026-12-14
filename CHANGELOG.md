@@ -2,6 +2,11 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.10.1] - 2026-12-14
+
+### Changed
+- Improved setting descriptions and documentation.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added

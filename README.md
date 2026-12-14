@@ -38,7 +38,7 @@ Each source can be switched on or off. The staff log and review note say exactly
 ## What it does
 
 - **Vets every new sign-up** in a background job, so registration is never slowed down.
-- **Presets:** `vetter preset` on the Settings tab sets all thresholds at once. **Standard** (default) is AbuseIPDB 20 / 80 and StopForumSpam 30 / 80. **Aggressive** is AbuseIPDB 2 / 40 and StopForumSpam 5 / 40, sends data center sign-ups to review and vets invited users too. Changing any threshold by hand switches the preset to **Custom**. The Status tab also has a preset picker that shows what would change before you apply it.
+- **Presets:** `vetter preset` on the Settings tab sets all thresholds at once. **Standard** (default) is AbuseIPDB 20 / 80 and StopForumSpam 30 / 80. **Aggressive** is AbuseIPDB 2 / 40 and StopForumSpam 5 / 40, sends data center sign-ups to review and vets invited users too. To use your own values, change the thresholds on the AbuseIPDB and StopForumSpam tabs: the preset then switches to **Custom** automatically. The Status tab also has a preset picker that shows what would change before you apply it.
 - **Two tiers**, so borderline sign-ups get a look and high-risk ones are stopped:
 
   | Tier | AbuseIPDB score | StopForumSpam confidence | What happens |
@@ -162,7 +162,10 @@ Optionally (`vetter report stopforumspam`, off by default) confirmed spammers ar
 - **Only confirmed spammers:** a report is sent only when staff delete an account **and** block its IP (Delete spammer, or Reject → Delete and block in the review queue). Never automatically, never for a plain delete.
 - **StopForumSpam requires the username, email address and IP** together, and its database is public. Mention this in your privacy policy before turning it on.
 - The plugin doesn't store the email: when staff delete the account it holds the username, email and IP in Redis for up to 15 minutes, just long enough to send the report, and sends it once even if two IPs are blocked. Staff logs record only the IP and username.
-- Needs a free StopForumSpam account and API key (`vetter stopforumspam api key`). Checks don't need a key; only reporting does.
+- Needs a free StopForumSpam API key (`vetter stopforumspam api key`); checks don't need one, only reporting does. StopForumSpam only gives API keys to members of its forum:
+  1. **Create Account** at [stopforumspam.com](https://www.stopforumspam.com) and log in.
+  2. Go to **User Panel → Get API Key** ([stopforumspam.com/signup](https://www.stopforumspam.com/signup)) and request a key.
+  3. Copy it from **User Panel → API Keys** ([stopforumspam.com/keys](https://www.stopforumspam.com/keys)) into `vetter stopforumspam api key` on the Reporting tab.
 
 ## Blocklists
 

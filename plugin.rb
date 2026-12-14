@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and reports confirmed spammers to AbuseIPDB and StopForumSpam.
-# version: 0.10.0
+# version: 0.10.1
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -116,7 +116,7 @@ after_initialize do
     Rails.logger.warn("[discourse-vetter] could not hold StopForumSpam details: #{e.class}: #{e.message}")
   end
 
-  # Presets: choosing one fills in its settings; editing one of them by hand
+  # Presets: choosing one fills in its settings; editing one of them manually
   # switches the preset to "custom".
   on(:site_setting_changed) do |name, _old, new_value|
     if name.to_s == "vetter_preset"

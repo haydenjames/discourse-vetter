@@ -2,7 +2,7 @@
 
 module ::DiscourseVetter
   # Ready-made sets of thresholds. Choosing a preset fills these settings in;
-  # changing any of them by hand switches the preset to "custom".
+  # changing any of them manually switches the preset to "custom".
   module Presets
     VALUES = {
       "standard" => {

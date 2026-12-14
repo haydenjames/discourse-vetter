@@ -1,7 +1,7 @@
 en:
   site_settings:
     vetter_enabled: "Vet every new sign-up in the background. Registration is never slowed down."
-    vetter_preset: "Ready-made thresholds. <b>standard</b>: AbuseIPDB review at 20 / silence at 80, StopForumSpam review at 30 / silence at 80, data center sign-ups not flagged. <b>aggressive</b>: AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups sent to review, invited users vetted too. Choosing one fills in those settings. <b>After saving, reload the page to see the new values</b> (or use the preset picker on the Status tab, which shows them right away). Changing any of them by hand switches this to <b>custom</b>."
+    vetter_preset: "Ready-made thresholds. <b>standard</b>: AbuseIPDB review at 20 / silence at 80, StopForumSpam review at 30 / silence at 80, data center sign-ups not flagged. <b>aggressive</b>: AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups sent to review, invited users vetted too. Choosing one fills in those settings. <b>After saving, reload the page to see the new values</b> (or use the preset picker on the Status tab, which shows them right away). To use your own values, change those settings on their tabs: this then switches to <b>custom</b> automatically."
     vetter_dry_run: "Test mode: record what would happen to each flagged sign-up in Admin → Logs → Staff Actions, but don't review or silence anyone. Leave this on for a week or two, then turn it off."
     vetter_skip_invited_users: "Don't vet people who join through an invite from a member."
     vetter_ip_allowlist: "IP addresses or ranges (for example 203.0.113.0/24) that are never checked or reported, such as your own office or VPN."
@@ -30,7 +30,7 @@ en:
     vetter_report_comment: "Short note sent with each report. Never include usernames, email addresses or other personal information."
     vetter_report_include_findings: "Add what the plugin found at sign-up to the report, e.g. 'Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%.' Only findings about the IP are sent, never the email address."
     vetter_report_stopforumspam: "Report confirmed spammers to StopForumSpam when staff delete them and block their IP (Delete spammer, or Reject → Delete and block). StopForumSpam requires the account's <b>username, email address and IP</b>, and its database is public: mention this in your privacy policy. Never sent automatically or for plain deletions. Needs your StopForumSpam API key below."
-    vetter_stopforumspam_api_key: "Your StopForumSpam API key, from stopforumspam.com after signing up (needed only for reporting; checks don't need a key)."
+    vetter_stopforumspam_api_key: "Your StopForumSpam API key, needed only for reporting (checks don't need a key). To get one: create an account at stopforumspam.com (Create Account), log in, then go to User Panel → Get API Key. Your keys are listed under User Panel → API Keys (stopforumspam.com/keys)."
     vetter_report_include_reject_reason: "Add the reason a moderator typed when rejecting the account in the review queue (Reject → Delete and block). Reports are public on AbuseIPDB: email addresses, links and @usernames are removed automatically, but write reasons with that in mind."
 
   discourse_vetter:

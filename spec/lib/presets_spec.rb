@@ -21,7 +21,7 @@ RSpec.describe DiscourseVetter::Presets do
     expect(SiteSetting.vetter_preset).to eq("aggressive")
   end
 
-  it "switches to custom when a threshold is changed by hand" do
+  it "switches to custom when a threshold is changed manually" do
     SiteSetting.vetter_preset = "aggressive"
     SiteSetting.vetter_abuseipdb_review_score = 3
     expect(SiteSetting.vetter_preset).to eq("custom")
