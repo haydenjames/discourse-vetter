@@ -8,5 +8,6 @@ export default {
     this.route("vetterStopforumspam", { path: "stopforumspam" });
     this.route("vetterBlocklists", { path: "ip-lists" });
     this.route("vetterReporting", { path: "reporting" });
+    this.route("vetterCloudflare", { path: "cloudflare" });
   },
 };

@@ -15,6 +15,7 @@ en:
         stopforumspam: "StopForumSpam"
         blocklists: "IP lists"
         reporting: "Reporting"
+        cloudflare: "Cloudflare"
         clean: "Clean"
         tier_review: "Review"
         tier_silence: "Silence"
@@ -42,6 +43,7 @@ en:
           organization: "Organization"
           reserved: "Reserved"
         ago:
+          now: "just now"
           minutes:
             one: "%{count}m ago"
             other: "%{count}m ago"
@@ -174,6 +176,19 @@ en:
           blocked_ips:
             one: "%{count} IP is blocked in Discourse (Admin → Logs → Screened IPs). A blocked IP is removed after %{days} days without a new attempt from it, and %{roll_up} or more blocked IPs in the same /24 range are merged into one range block."
             other: "%{count} IPs are blocked in Discourse (Admin → Logs → Screened IPs). A blocked IP is removed after %{days} days without a new attempt from it, and %{roll_up} or more blocked IPs in the same /24 range are merged into one range block."
+          cloudflare_off: "Off"
+          cloudflare_not_configured: "Off. Turned on, but the token, account ID or list name is missing."
+          cloudflare_never: "On. Not synced yet."
+          cloudflare_items:
+            one: "List %{list}: %{count} IP, synced %{ago}"
+            other: "List %{list}: %{count} IPs, synced %{ago}"
+          cloudflare_failed: "List %{list}: the last sync failed (%{ago})."
+          cloudflare_paused: "List %{list}: waiting for Sync now (%{ago})."
+          cloudflare_cleared: "Removed this forum's IPs from list %{list} %{ago}."
+          cloudflare_sync_now: "Sync now"
+          cloudflare_clear: "Clear list"
+          cloudflare_clear_confirm: "Remove this forum's IPs from the Cloudflare list %{list}? Entries added by other forums stay."
+          cloudflare_queued: "Started. Refresh this page in a minute to see the result."
           view_blocked_ips: "View blocked IPs"
           change_expiry: "Change the %{days}-day expiry"
           sfs_reports: "StopForumSpam: %{week} reported in the last 7 days, %{total} in total."

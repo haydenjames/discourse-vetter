@@ -79,9 +79,17 @@ module ::DiscourseVetter
                },
                reports: reports_summary,
                blocked_ips: {
-                 count: ScreenedIpAddress.where(action_type: ScreenedIpAddress.actions[:block]).count,
+                 count:
+                   ScreenedIpAddress.where(action_type: ScreenedIpAddress.actions[:block]).count,
                  expire_days: SiteSetting.max_age_unmatched_ips,
                  roll_up: SiteSetting.min_ban_entries_for_roll_up,
+               },
+               cloudflare: {
+                 enabled: CloudflareSync.enabled?,
+                 requested: SiteSetting.vetter_cloudflare_sync,
+                 configured: CloudflareSync.configured?,
+                 list_name: SiteSetting.vetter_cloudflare_list_name,
+                 last: CloudflareSync.status,
                },
                blocklists: {
                  enabled: SiteSetting.vetter_blocklists_enabled,
@@ -127,7 +135,10 @@ module ::DiscourseVetter
 
       deciders =
         ReviewableHistory
-          .where(reviewable_id: reviewables.values.map { |r| r[:id] }, reviewable_history_type: ReviewableHistory.types[:transitioned])
+          .where(
+            reviewable_id: reviewables.values.map { |r| r[:id] },
+            reviewable_history_type: ReviewableHistory.types[:transitioned],
+          )
           .order(:id)
           .pluck(:reviewable_id, :created_by_id)
           .to_h
@@ -213,6 +224,28 @@ module ::DiscourseVetter
 
     public
 
+    # POST /admin/plugins/discourse-vetter/api/cloudflare/sync.json
+    # Runs in the background; "Sync now" also lifts the mass-removal brake.
+    def cloudflare_sync
+      raise Discourse::InvalidAccess.new unless CloudflareSync.enabled?
+
+      Jobs.enqueue(:vetter_cloudflare_sync, manual: true)
+      StaffActionLogger.new(current_user).log_custom("vetter_cloudflare_sync", {})
+      render json: success_json
+    end
+
+    # POST /admin/plugins/discourse-vetter/api/cloudflare/clear.json
+    # Removes this forum's items from the list. Only while sync is off,
+    # otherwise the next sync would add them straight back.
+    def cloudflare_clear
+      raise Discourse::InvalidAccess.new unless CloudflareSync.configured?
+      raise Discourse::InvalidAccess.new if SiteSetting.vetter_cloudflare_sync
+
+      Jobs.enqueue(:vetter_cloudflare_sync, clear: true)
+      StaffActionLogger.new(current_user).log_custom("vetter_cloudflare_clear", {})
+      render json: success_json
+    end
+
     # PUT /admin/plugins/discourse-vetter/api/preset.json  preset=aggressive
     # Same as changing vetter_preset on the Settings tab.
     def preset
@@ -221,11 +254,7 @@ module ::DiscourseVetter
 
       previous = SiteSetting.vetter_preset
       SiteSetting.vetter_preset = name
-      StaffActionLogger.new(current_user).log_site_setting_change(
-        "vetter_preset",
-        previous,
-        name,
-      )
+      StaffActionLogger.new(current_user).log_site_setting_change("vetter_preset", previous, name)
       render json: { preset: SiteSetting.vetter_preset, presets: presets_summary }
     end
 
@@ -255,7 +284,13 @@ module ::DiscourseVetter
       raise Discourse::InvalidParameters.new(:ip) if ip_param.blank? && email.blank?
 
       vetted =
-        ip || email ? Vetter.run(ip: ip, email: email) : Vetter::Result.new(matches: [], abuseipdb: nil)
+        (
+          if ip || email
+            Vetter.run(ip: ip, email: email)
+          else
+            Vetter::Result.new(matches: [], abuseipdb: nil)
+          end
+        )
 
       render json: {
                ip: ip_param.presence,

@@ -33,7 +33,18 @@ en:
     vetter_stopforumspam_api_key: "Your StopForumSpam API key, needed only for reporting (checks don't need a key). To get one: create an account at stopforumspam.com (Create Account), log in, then go to User Panel → Get API Key. Your keys are listed under User Panel → API Keys (stopforumspam.com/keys)."
     vetter_report_include_reject_reason: "Add the reason a moderator typed when rejecting the account in the review queue (Reject → Delete and block). Reports are public on AbuseIPDB: email addresses, links and @usernames are removed automatically, but write reasons with that in mind."
 
+    vetter_cloudflare_sync: "Add IPs that staff block (Delete spammer, Reject → Delete and block, or Screened IPs) to a Cloudflare IP list, so a Cloudflare rule can challenge them before they reach the forum. Needs the four settings below and one WAF rule you create yourself; see the plugin's README. Vetter only ever changes that list's items, never your rules."
+    vetter_cloudflare_api_token: "A Cloudflare API token with only one permission: <b>Account → Account Filter Lists → Edit</b>. Create it at dash.cloudflare.com → My Profile → API Tokens → Create Token → Start from scratch."
+    vetter_cloudflare_account_id: "Your Cloudflare account ID, shown on the account's home page in the Cloudflare dashboard (Account ID, a 32-character code)."
+    vetter_cloudflare_list_name: "The name of the Cloudflare IP list Vetter keeps up to date (your account's Settings → Configurations → Lists). Use a list only for Vetter: if it contains entries Vetter didn't add, Vetter won't change it."
+    vetter_cloudflare_max_age_days: "Only add blocked IPs that were blocked or tried again in the last this-many days. Older blocks stay in Discourse but are removed from the Cloudflare list."
+    vetter_cloudflare_max_items: "The most IPs Vetter keeps in the list, newest first. Cloudflare's Free plan allows 10,000 list items per account in total."
+
   discourse_vetter:
+    cloudflare:
+      paused: "Automatic sync paused: it would remove %{remove} of %{total} items and add %{add}. Click Sync now to apply."
+      foreign_items: "This Cloudflare list contains entries Vetter didn't add, so Vetter won't change it. Use a list just for Vetter."
+      list_missing: "No IP list called '%{name}' was found in this Cloudflare account. Create it in your account's Settings → Configurations → Lists."
     silence_reason: "New sign-up flagged by discourse-vetter: %{sources}."
 
   reviewables:

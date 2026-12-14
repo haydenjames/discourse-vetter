@@ -137,3 +137,34 @@ discourse_vetter:
     secret: true
     client: false
     area: "vetter_reporting"
+
+  # Cloudflare
+  vetter_cloudflare_sync:
+    default: false
+    client: false
+    area: "vetter_cloudflare"
+  vetter_cloudflare_api_token:
+    default: ""
+    secret: true
+    client: false
+    area: "vetter_cloudflare"
+  vetter_cloudflare_account_id:
+    default: ""
+    client: false
+    area: "vetter_cloudflare"
+  vetter_cloudflare_list_name:
+    default: "vetter_blocked"
+    client: false
+    area: "vetter_cloudflare"
+  vetter_cloudflare_max_age_days:
+    default: 90
+    min: 1
+    max: 3650
+    client: false
+    area: "vetter_cloudflare"
+  vetter_cloudflare_max_items:
+    default: 5000
+    min: 1
+    max: 500000
+    client: false
+    area: "vetter_cloudflare"

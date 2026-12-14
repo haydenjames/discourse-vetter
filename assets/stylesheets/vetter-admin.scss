@@ -97,6 +97,27 @@
     }
   }
 
+  .vetter-cloudflare {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25em 0.5em;
+    margin: 0 0 1em;
+
+    &__problem {
+      flex-basis: 100%;
+      font-size: var(--font-down-1);
+
+      &.--error {
+        color: var(--danger);
+      }
+
+      &.--notice {
+        color: var(--primary-high);
+      }
+    }
+  }
+
   .vetter-facts {
     display: grid;
     grid-template-columns: max-content 1fr;

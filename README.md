@@ -52,6 +52,7 @@ Each source can be switched on or off. The staff log and review note say exactly
   Numbers shown are the Standard preset. If several sources match, the strongest tier wins. All thresholds are settings.
 - **Dry run** (on by default): records which tier each sign-up would have hit, and does nothing else. Use it for a week or two, then turn it off.
 - **Reports blocked IPs** to AbuseIPDB when staff use **Delete spammer** or block a single IP under Screened IPs (optional, off by default).
+- **Challenges blocked IPs at Cloudflare** (optional, off by default): keeps a Cloudflare IP list in sync with your blocked IPs, so one Managed Challenge rule can challenge them. See [Challenging blocked IPs at Cloudflare](#challenging-blocked-ips-at-cloudflare).
 - **Fails open.** If a source is down, slow or out of quota, nobody is blocked.
 - **Saves quota** by caching AbuseIPDB results (24 hours by default). Blocklists cost no API calls at all.
 - **Skips** staff, bots, staged users, invited users (optional), private and loopback addresses, and anything on your allowlist.
@@ -69,7 +70,7 @@ Each source can be switched on or off. The staff log and review note say exactly
   - Filters with counts: all, flagged, review, silence and **waiting** (flagged and not yet approved or rejected). The address bar follows the filter, so a view such as `?filter=waiting` can be bookmarked.
 - **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; reports sent to AbuseIPDB (today, 7 days, total, and the most recent); and, for each IP list, its number of entries, when it was last downloaded and any download error.
 - **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.
-- **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**: the settings for each part. **Settings** lists everything.
+- **AbuseIPDB**, **StopForumSpam**, **IP lists**, **Reporting** and **Cloudflare**: the settings for each part. **Settings** lists everything.
 
 In the **review queue**, each sign-up Vetter flagged has a note with the exact reasons, so moderators can decide right there. Admins also get an **Open in Vetter** button below "Add note" that opens that user's row on the Sign-ups tab.
 
@@ -169,6 +170,35 @@ Optionally (`vetter report stopforumspam`, off by default) confirmed spammers ar
 - On the same sign-up page you can ask to have your site listed on StopForumSpam's [contributors page](https://www.stopforumspam.com/contributors).
 - By using an API key you agree to StopForumSpam's rules: only submit real spammers, never people you just don't like. Vetter only reports accounts that your staff delete and block.
 
+## Challenging blocked IPs at Cloudflare
+
+For sites behind Cloudflare, Vetter can keep a **Cloudflare IP list** in sync with the IPs your staff block (`vetter cloudflare sync`, off by default). One Cloudflare rule then challenges those IPs before they reach your forum, not only when they try to sign up.
+
+- Vetter only changes the **items in one list**. It never creates or edits your Cloudflare rules, and its token has no permission to do so.
+- It adds IPs that Discourse blocks (Delete spammer, Reject → Delete and block, or Screened IPs). It removes them when Discourse unblocks them, when the block expires, or when Discourse merges them into a /24 range block.
+- Vetter keeps only IPs blocked or seen again in the last 90 days (`vetter cloudflare max age days`), newest first, up to 5,000 (`vetter cloudflare max items`).
+- Vetter never adds IPs on your allowlist, the IPs your staff last used, or private and reserved addresses.
+
+**Use Managed Challenge, not Block.** Spammers often use IPs that real people share (mobile networks, VPNs). A challenge lets a real person through, usually without them noticing or with one checkbox. A block would stop them from reading the forum at all.
+
+### Setup
+
+1. **Create the list.** In the Cloudflare dashboard, open your account (not a site) and go to **Settings → Configurations → Lists → Create new list**. Name it `vetter_blocked`, type **IP**. Use this list only for Vetter. If it contains entries that Vetter didn't add (on this or another forum), Vetter won't change it.
+2. **Create the token.** Go to **My Profile → API Tokens → Create Token**. Under Policies choose **Start from scratch → Start with an Account policy**, pick your account, search for **Filter Lists** and tick **Edit** for **Account Filter Lists**. Add nothing else. Copy the token.
+3. **Fill in the Cloudflare tab** in Vetter: the token, your **Account ID** (on your account's home page in Cloudflare), and the list name if you chose another one. Then tick `vetter cloudflare sync`.
+4. **Check the list.** On **Status**, the Reports card shows "Cloudflare: List vetter_blocked: N IPs, synced …". Open the list in Cloudflare and check the IPs are there, each with the comment `discourse-vetter:<your forum>`.
+5. **Create the rule.** In your site (zone), go to **Security → WAF → Custom rules → Create rule** (in the newer dashboard: **Security → Security rules → Create rule → Custom rules**). Use the expression `(ip.src in $vetter_blocked)` and choose the action **Managed Challenge**. Cloudflare runs rules from top to bottom, and a challenge stops the check. So put this rule **below** any rules that skip security for trusted services (webhooks, uptime monitors).
+
+### Good to know
+
+- **Plans:** Cloudflare's Free plan includes 1 custom list with up to 10,000 items, and 5 custom rules. Vetter uses that one list and one rule.
+- **Several forums** can share one list. Each forum adds and removes only its own items. Keep the total of their `max items` settings under 10,000.
+- **Your origin must accept web traffic from Cloudflare only.** Otherwise a bot that knows your server's IP address can bypass Cloudflare, and the list won't stop it.
+- **Syncing:** Vetter syncs about a minute after an IP is blocked or unblocked, and once a day as a safety net. You can also click **Sync now** on the Status tab. Only the changes are sent.
+- **Safety brake:** if an automatic sync would remove more than half of this forum's items (and more than 100), it pauses and waits for you to click **Sync now**. Until then, the old entries stay in the list and are still challenged.
+- **Turning sync off** leaves the list as it is. To remove this forum's items, use **Clear list** on the Status tab (shown while sync is off).
+- Cloudflare errors never affect sign-ups or Discourse's own blocks. You'll see them on the Status tab.
+
 ## Blocklists
 
 On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
@@ -220,6 +250,12 @@ On CrowdSec's free plan an integration may be downloaded **once every 24 hours**
 | Reporting | `vetter_report_include_reject_reason` | off | Add the moderator's reject reason (cleaned) to reports |
 | Reporting | `vetter_report_stopforumspam` | off | Report deleted-and-blocked spammers to StopForumSpam (username, email, IP) |
 | Reporting | `vetter_stopforumspam_api_key` | | Your StopForumSpam API key (stored as a secret), needed only for reporting |
+| Cloudflare | `vetter_cloudflare_sync` | off | Keep a Cloudflare IP list in sync with blocked IPs |
+| Cloudflare | `vetter_cloudflare_api_token` | | Token with only Account Filter Lists: Edit (stored as a secret) |
+| Cloudflare | `vetter_cloudflare_account_id` | | Your Cloudflare account ID |
+| Cloudflare | `vetter_cloudflare_list_name` | vetter_blocked | The Cloudflare IP list Vetter keeps up to date |
+| Cloudflare | `vetter_cloudflare_max_age_days` | 90 | Only IPs blocked or seen again in this many days |
+| Cloudflare | `vetter_cloudflare_max_items` | 5000 | Most IPs kept in the list, newest first |
 
 ## API limits
 
@@ -227,7 +263,7 @@ Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified web
 
 ## Privacy
 
-This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. If StopForumSpam reporting is on, it sends the **username, email address and IP** of accounts that staff delete and block to StopForumSpam, whose database is public. Check results (the sign-up IP, username, AbuseIPDB score and which sources matched) are also stored locally: in the plugin's own table for 180 days, in Discourse's staff action logs for flagged sign-ups, and in the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
+This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. If StopForumSpam reporting is on, it sends the **username, email address and IP** of accounts that staff delete and block to StopForumSpam, whose database is public. If Cloudflare sync is on, it sends the IPs that staff block to your own Cloudflare account. Check results (the sign-up IP, username, AbuseIPDB score and which sources matched) are also stored locally: in the plugin's own table for 180 days, in Discourse's staff action logs for flagged sign-ups, and in the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
 
 ### Privacy policy text you can copy
 
@@ -268,6 +304,7 @@ To use Vetter without sending any member data to other services, use these setti
 | `vetter stopforumspam enabled` | off | No IP or email-hash checks with StopForumSpam |
 | `vetter report blocked ips` | off | No reports to AbuseIPDB |
 | `vetter report stopforumspam` | off | No reports to StopForumSpam |
+| `vetter cloudflare sync` | off | No blocked IPs sent to Cloudflare (optional: Cloudflare already handles your traffic if you use it) |
 
 What still works: **IP lists** (Spamhaus DROP, CrowdSec and others are downloaded to your server and checked there; nothing about your members is sent out), the **IP history** check, the review queue, silencing and the Sign-ups tab. The plugin still keeps its check results on your own server for 180 days, as Discourse does with IP addresses in general.
 

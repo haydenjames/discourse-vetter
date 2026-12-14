@@ -2,6 +2,17 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.12.0] - 2026-12-14
+
+### Added
+- **Challenge blocked IPs at Cloudflare** (`vetter_cloudflare_sync`, off by default, with its own Cloudflare tab). Vetter keeps a Cloudflare IP list in sync with the IPs staff block in Discourse. You create one WAF custom rule that uses the list (Managed Challenge recommended). Vetter only changes that list's items, with a token that can do nothing else.
+  - Sends only the changes. Removes IPs when they are unblocked, expire or are rolled up into a /24 block. Checks again once a day.
+  - Keeps IPs blocked or seen again in the last 90 days, newest first, up to 5,000 (fits within Cloudflare's Free plan).
+  - Never adds IPs on your allowlist, your staff's IPs, or private and reserved addresses.
+  - Won't change a list that contains entries it didn't add. Several forums can share one list.
+  - If an automatic sync would remove most of this forum's items, it pauses until you click **Sync now**.
+- Status tab: Cloudflare list state, **Sync now**, and **Clear list** while sync is off.
+
 ## [0.11.0] - 2026-12-14
 
 First public beta.

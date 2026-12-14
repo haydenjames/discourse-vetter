@@ -75,6 +75,9 @@ export function tinyAgo(value) {
     return null;
   }
   const mins = minutesSince(value);
+  if (mins < 1) {
+    return i18n("admin.vetter.ago.now");
+  }
   if (mins < 60) {
     return i18n("admin.vetter.tiny.minutes", { count: Math.round(mins) });
   }
@@ -90,6 +93,9 @@ export function shortAgo(value) {
     return null;
   }
   const mins = minutesSince(value);
+  if (mins < 1) {
+    return i18n("admin.vetter.ago.now");
+  }
   if (mins < 60) {
     return i18n("admin.vetter.ago.minutes", { count: Math.round(mins) });
   }

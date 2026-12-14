@@ -20,6 +20,7 @@ export default {
         { label: "admin.vetter.stopforumspam", route: "adminPlugins.show.vetterStopforumspam" },
         { label: "admin.vetter.blocklists", route: "adminPlugins.show.vetterBlocklists" },
         { label: "admin.vetter.reporting", route: "adminPlugins.show.vetterReporting" },
+        { label: "admin.vetter.cloudflare", route: "adminPlugins.show.vetterCloudflare" },
       ]);
     });
   },

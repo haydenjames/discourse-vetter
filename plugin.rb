@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and reports confirmed spammers to AbuseIPDB and StopForumSpam.
-# version: 0.11.0
+# version: 0.12.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -10,9 +10,13 @@
 enabled_site_setting :vetter_enabled
 
 # Settings are grouped into tabs on the plugin's admin page.
-%w[vetter_abuseipdb vetter_stopforumspam vetter_blocklists vetter_reporting].each do |area|
-  register_site_setting_area(area)
-end
+%w[
+  vetter_abuseipdb
+  vetter_stopforumspam
+  vetter_blocklists
+  vetter_reporting
+  vetter_cloudflare
+].each { |area| register_site_setting_area(area) }
 add_admin_route "admin.vetter.title", "discourse-vetter", use_new_show_route: true
 register_asset "stylesheets/vetter-admin.scss", :admin
 
@@ -29,6 +33,7 @@ after_initialize do
   require_relative "lib/discourse_vetter/sources/blocklists"
   require_relative "lib/discourse_vetter/sources/history"
   require_relative "lib/discourse_vetter/vetter"
+  require_relative "lib/discourse_vetter/cloudflare_sync"
   require_relative "app/models/discourse_vetter/check"
   require_relative "app/controllers/discourse_vetter/admin_controller"
   require_relative "app/jobs/regular/vetter_check_user"
@@ -36,6 +41,8 @@ after_initialize do
   require_relative "app/jobs/regular/vetter_refresh_blocklists"
   require_relative "app/jobs/scheduled/vetter_refresh_blocklists_daily"
   require_relative "app/jobs/scheduled/vetter_cleanup_checks"
+  require_relative "app/jobs/regular/vetter_cloudflare_sync"
+  require_relative "app/jobs/scheduled/vetter_cloudflare_sync_daily"
 
   # Let the admin tabs load directly and survive a page refresh.
   Discourse::Application.routes.append do
@@ -43,7 +50,7 @@ after_initialize do
       get "/:plugin_id/:vetter_tab" => "admin/plugins#show",
           :constraints => {
             plugin_id: /discourse-vetter/,
-            vetter_tab: /sign-ups|status|abuseipdb|stopforumspam|ip-lists|reporting/,
+            vetter_tab: /sign-ups|status|abuseipdb|stopforumspam|ip-lists|reporting|cloudflare/,
           },
           :format => false
     end
@@ -57,6 +64,8 @@ after_initialize do
       get "/status" => "discourse_vetter/admin#status"
       post "/test" => "discourse_vetter/admin#test"
       put "/preset" => "discourse_vetter/admin#preset"
+      post "/cloudflare/sync" => "discourse_vetter/admin#cloudflare_sync"
+      post "/cloudflare/clear" => "discourse_vetter/admin#cloudflare_clear"
     end
   end
 
@@ -85,8 +94,10 @@ after_initialize do
   # "Delete spammer" (and manual IP blocks) create a blocked screened IP. Report it.
   add_model_callback(:screened_ip_address, :after_create_commit) do
     next unless SiteSetting.vetter_enabled
-    next unless Jobs::VetterReportIp.abuseipdb_enabled? ||
-      ::DiscourseVetter::Sources::StopForumSpam.reporting_enabled?
+    unless Jobs::VetterReportIp.abuseipdb_enabled? ||
+             ::DiscourseVetter::Sources::StopForumSpam.reporting_enabled?
+      next
+    end
     next unless action_type == ScreenedIpAddress.actions[:block]
 
     # ip_address is an IPAddr; ranges (e.g. /24) are never reported, only single addresses.
@@ -96,6 +107,19 @@ after_initialize do
 
     # A short delay so the moderator's reject reason has been saved first.
     Jobs.enqueue_in(30.seconds, :vetter_report_ip, ip: addr.to_s)
+  end
+
+  # Cloudflare list: any change to a blocked IP (added, changed, unblocked,
+  # expired) schedules one debounced sync. Roll-ups delete without callbacks,
+  # but create the range entry, which triggers this too; the daily job is the
+  # safety net for everything else.
+  # Match counters (updated on every blocked attempt) don't trigger a sync;
+  # the daily job picks up their effect on the age limit.
+  add_model_callback(:screened_ip_address, :after_commit) do
+    relevant =
+      destroyed? || previously_new_record? || saved_change_to_action_type? ||
+        saved_change_to_ip_address?
+    ::DiscourseVetter::CloudflareSync.request! if relevant
   end
 
   # StopForumSpam reports need the username and email of the deleted account.
@@ -111,9 +135,13 @@ after_initialize do
     next if ips.empty? || email.blank?
 
     data = { username: username, email: email, ips: ips }.to_json
-    ips.each { |ip| Discourse.redis.setex(Jobs::VetterReportIp.pending_key(ip), 15.minutes.to_i, data) }
+    ips.each do |ip|
+      Discourse.redis.setex(Jobs::VetterReportIp.pending_key(ip), 15.minutes.to_i, data)
+    end
   rescue StandardError => e
-    Rails.logger.warn("[discourse-vetter] could not hold StopForumSpam details: #{e.class}: #{e.message}")
+    Rails.logger.warn(
+      "[discourse-vetter] could not hold StopForumSpam details: #{e.class}: #{e.message}",
+    )
   end
 
   # Presets: choosing one fills in its settings; editing one of them manually
@@ -126,9 +154,26 @@ after_initialize do
     end
   end
 
+  # Sync right away (debounced) when Cloudflare sync is turned on or its list changes.
+  on(:site_setting_changed) do |name, _old, _new|
+    watched = %w[
+      vetter_cloudflare_sync
+      vetter_cloudflare_list_name
+      vetter_cloudflare_max_age_days
+      vetter_cloudflare_max_items
+    ]
+    next if watched.exclude?(name.to_s)
+
+    ::DiscourseVetter::CloudflareSync.request!
+  end
+
   # Download blocklists right away when the list of URLs changes.
   on(:site_setting_changed) do |name, _old, _new|
-    watched = %w[vetter_silence_blocklist_urls vetter_review_blocklist_urls vetter_blocklists_enabled]
+    watched = %w[
+      vetter_silence_blocklist_urls
+      vetter_review_blocklist_urls
+      vetter_blocklists_enabled
+    ]
     next if watched.exclude?(name.to_s)
     next unless SiteSetting.vetter_enabled && SiteSetting.vetter_blocklists_enabled
 

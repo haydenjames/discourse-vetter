@@ -4,6 +4,7 @@ import { Input } from "@ember/component";
 import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
+import { service } from "@ember/service";
 import AdminConfigAreaCard from "discourse/admin/components/admin-config-area-card";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
@@ -27,6 +28,8 @@ function maskIp(ip) {
 
 // Status tab: mode, recent numbers, source health, and a test box.
 export default class VetterStatus extends Component {
+  @service dialog;
+
   @tracked status = null;
   @tracked testIp = "";
   @tracked testEmail = "";
@@ -35,6 +38,7 @@ export default class VetterStatus extends Component {
   @tracked pickedPreset = null;
   @tracked applyingPreset = false;
   @tracked presetApplied = false;
+  @tracked cloudflareQueued = false;
 
   constructor() {
     super(...arguments);
@@ -198,6 +202,93 @@ export default class VetterStatus extends Component {
       ...l,
       tierLabel: i18n(`admin.vetter.tier_${l.tier}`),
     }));
+  }
+
+  get cloudflare() {
+    return this.status?.cloudflare || {};
+  }
+
+  // One line for the Sources card: off, waiting for settings, never synced,
+  // last result (count, or the error / paused notice).
+  get cloudflareSummary() {
+    const cf = this.cloudflare;
+    const last = cf.last || {};
+    const list = cf.list_name;
+    if (!cf.enabled) {
+      if (last.action === "clear" && last.ok && last.at) {
+        return i18n("admin.vetter.status_page.cloudflare_cleared", {
+          list,
+          ago: shortAgo(last.at),
+        });
+      }
+      return cf.requested && !cf.configured
+        ? i18n("admin.vetter.status_page.cloudflare_not_configured")
+        : i18n("admin.vetter.status_page.cloudflare_off");
+    }
+    if (!last.at) {
+      return i18n("admin.vetter.status_page.cloudflare_never");
+    }
+    const ago = shortAgo(last.at);
+    if (last.error) {
+      return i18n("admin.vetter.status_page.cloudflare_failed", { list, ago });
+    }
+    if (last.notice) {
+      return i18n("admin.vetter.status_page.cloudflare_paused", { list, ago });
+    }
+    return i18n("admin.vetter.status_page.cloudflare_items", {
+      count: last.items ?? 0,
+      list,
+      ago: shortAgo(last.at),
+    });
+  }
+
+  // An error or "paused" notice from the last sync (or from Clear list).
+  // Old sync results aren't shown once sync is turned off.
+  get cloudflareProblem() {
+    const last = this.cloudflare.last || {};
+    if (!this.cloudflare.enabled && last.action !== "clear") {
+      return null;
+    }
+    if (last.error) {
+      return { text: last.error, kind: "error" };
+    }
+    return last.notice ? { text: last.notice, kind: "notice" } : null;
+  }
+
+  get canClearCloudflare() {
+    return this.cloudflare.configured && !this.cloudflare.enabled;
+  }
+
+  @action
+  async syncCloudflare() {
+    try {
+      await ajax("/admin/plugins/discourse-vetter/api/cloudflare/sync.json", {
+        type: "POST",
+      });
+      this.cloudflareQueued = true;
+    } catch (e) {
+      popupAjaxError(e);
+    }
+  }
+
+  @action
+  clearCloudflare() {
+    this.dialog.yesNoConfirm({
+      message: i18n("admin.vetter.status_page.cloudflare_clear_confirm", {
+        list: this.cloudflare.list_name,
+      }),
+      didConfirm: async () => {
+        try {
+          await ajax(
+            "/admin/plugins/discourse-vetter/api/cloudflare/clear.json",
+            { type: "POST" }
+          );
+          this.cloudflareQueued = true;
+        } catch (e) {
+          popupAjaxError(e);
+        }
+      },
+    });
   }
 
   get recentReports() {
@@ -417,6 +508,7 @@ export default class VetterStatus extends Component {
                 </tbody>
               </table>
             {{/if}}
+
           </:content>
         </AdminConfigAreaCard>
 
@@ -473,6 +565,32 @@ export default class VetterStatus extends Component {
                   days=this.status.blocked_ips.expire_days
                 }}</a>
             </p>
+            <div class="vetter-cloudflare">
+              <strong>{{i18n "admin.vetter.cloudflare"}}:</strong>
+              {{this.cloudflareSummary}}
+              {{#if this.cloudflareQueued}}
+                <span class="vetter-muted">{{i18n
+                    "admin.vetter.status_page.cloudflare_queued"
+                  }}</span>
+              {{else if this.cloudflare.enabled}}
+                <DButton
+                  @label="admin.vetter.status_page.cloudflare_sync_now"
+                  @action={{this.syncCloudflare}}
+                  class="btn-default btn-small"
+                />
+              {{else if this.canClearCloudflare}}
+                <DButton
+                  @label="admin.vetter.status_page.cloudflare_clear"
+                  @action={{this.clearCloudflare}}
+                  class="btn-default btn-small"
+                />
+              {{/if}}
+              {{#if this.cloudflareProblem}}
+                <div
+                  class="vetter-cloudflare__problem --{{this.cloudflareProblem.kind}}"
+                >{{this.cloudflareProblem.text}}</div>
+              {{/if}}
+            </div>
           </:content>
         </AdminConfigAreaCard>
 
