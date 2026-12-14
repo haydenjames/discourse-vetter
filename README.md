@@ -1,6 +1,6 @@
 # discourse-vetter
 
-> **Beta.** discourse-vetter runs in production on [LinuxCommunity.io](https://linuxcommunity.io) and is still being refined. Feedback and bug reports are very welcome; see [Support](#support).
+> **Beta.** discourse-vetter runs in production on [LinuxCommunity.io](https://linuxcommunity.io) and is still being refined. It was tested privately for about a year before this public release, which is why the repository history is short. Feedback and bug reports are very welcome; see [Support](#support).
 
 A Discourse plugin that vets every new sign-up against several spam and abuse sources, and reports confirmed spammers back to AbuseIPDB and StopForumSpam, so other communities are protected too.
 
