@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.6.0
+# version: 0.7.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -91,7 +91,8 @@ after_initialize do
     next if addr.blank?
     next unless addr.ipv4? ? addr.prefix == 32 : addr.prefix == 128
 
-    Jobs.enqueue(:vetter_report_ip, ip: addr.to_s)
+    # A short delay so the moderator's reject reason has been saved first.
+    Jobs.enqueue_in(30.seconds, :vetter_report_ip, ip: addr.to_s)
   end
 
   # Download blocklists right away when the list of URLs changes.

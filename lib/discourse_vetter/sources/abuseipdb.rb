@@ -17,8 +17,38 @@ module ::DiscourseVetter
           :isp,
           :country_code,
           :is_whitelisted,
+          :last_reported_at,
+          :distinct_users,
+          :categories,
           keyword_init: true,
         )
+
+      # https://www.abuseipdb.com/categories
+      CATEGORIES = {
+        1 => "DNS Compromise",
+        2 => "DNS Poisoning",
+        3 => "Fraud Orders",
+        4 => "DDoS Attack",
+        5 => "FTP Brute-Force",
+        6 => "Ping of Death",
+        7 => "Phishing",
+        8 => "Fraud VoIP",
+        9 => "Open Proxy",
+        10 => "Web Spam",
+        11 => "Email Spam",
+        12 => "Blog Spam",
+        13 => "VPN IP",
+        14 => "Port Scan",
+        15 => "Hacking",
+        16 => "SQL Injection",
+        17 => "Spoofing",
+        18 => "Brute-Force",
+        19 => "Bad Web Bot",
+        20 => "Exploited Host",
+        21 => "Web App Attack",
+        22 => "SSH",
+        23 => "IoT Targeted",
+      }.freeze
 
       QUOTA_KEY = "discourse-vetter:abuseipdb:quota"
 
@@ -58,11 +88,21 @@ module ::DiscourseVetter
         Match.new(
           source: "AbuseIPDB",
           tier: tier,
+          label: "AbuseIPDB",
+          short:
+            if result.categories.present?
+              result.categories.first(2).join(" · ")
+            else
+              "#{result.score}% · #{result.total_reports} reports"
+            end,
+          link: "abuseipdb",
+          ip_related: true,
           detail:
             "score #{result.score}%, #{result.total_reports} reports" \
               "#{result.usage_type.present? ? ", #{result.usage_type}" : ""}" \
               "#{result.isp.present? ? ", #{result.isp}" : ""}" \
-              "#{result.country_code.present? ? " (#{result.country_code})" : ""}",
+              "#{result.country_code.present? ? " (#{result.country_code})" : ""}" \
+              "#{result.categories.present? ? ". Reported for: #{result.categories.join(", ")}" : ""}",
         )
       end
 
@@ -79,6 +119,10 @@ module ::DiscourseVetter
         Match.new(
           source: "AbuseIPDB",
           tier: :review,
+          label: "Hosting",
+          short: result.isp.to_s.sub(/,?\s+(LLC|Inc\.?|Ltd\.?|Holdings|Limited|GmbH|B\.V\.)\b.*/i, "").truncate(24).presence || "data center",
+          link: "abuseipdb",
+          ip_related: true,
           detail:
             "data center or hosting IP#{where.present? ? " (#{where})" : ""}, score #{result.score}%",
         )
@@ -118,7 +162,11 @@ module ::DiscourseVetter
             isp: data["isp"],
             country_code: data["countryCode"],
             is_whitelisted: !!data["isWhitelisted"],
+            last_reported_at: data["lastReportedAt"],
+            distinct_users: data["numDistinctUsers"].to_i,
+            categories: [],
           )
+        result.categories = categories_for(ip, max_age_days) if result.total_reports.positive?
         write_cache(ip, result)
         result
       rescue StandardError => e
@@ -156,6 +204,36 @@ module ::DiscourseVetter
       end
 
       private
+
+      # The most common report categories for an IP, most frequent first.
+      # Uses the separate /reports endpoint (its own daily limit); fails open.
+      def categories_for(ip, max_age_days)
+        response =
+          Excon.get(
+            "#{BASE_URL}/reports",
+            query: {
+              ipAddress: ip,
+              maxAgeInDays: max_age_days,
+              perPage: 50,
+              page: 1,
+            },
+            headers: headers,
+            connect_timeout: TIMEOUT,
+            read_timeout: TIMEOUT,
+            write_timeout: TIMEOUT,
+          )
+        return [] unless response.status == 200
+
+        results = JSON.parse(response.body).dig("data", "results") || []
+        results
+          .flat_map { |r| Array(r["categories"]) }
+          .tally
+          .sort_by { |_, n| -n }
+          .filter_map { |id, _| CATEGORIES[id.to_i] }
+          .first(4)
+      rescue StandardError
+        []
+      end
 
       def headers
         { "Key" => @api_key, "Accept" => "application/json" }

@@ -6,50 +6,49 @@ module ::DiscourseVetter
     requires_plugin ::DiscourseVetter::PLUGIN_NAME
 
     PAGE_SIZE = 50
-    FILTERS = %w[all flagged review silence].freeze
+    FILTERS = %w[all flagged review silence waiting].freeze
 
     # GET /admin/plugins/discourse-vetter/api/checks.json?filter=flagged&offset=0
     def checks
       filter = FILTERS.include?(params[:filter]) ? params[:filter] : "all"
       offset = params[:offset].to_i.clamp(0, 100_000)
 
-      scope = Check.all
-      scope = scope.flagged if filter == "flagged"
-      scope = scope.where(tier: filter) if %w[review silence].include?(filter)
-
+      scope = scope_for(filter)
       total = scope.count
       rows = scope.order(created_at: :desc, id: :desc).offset(offset).limit(PAGE_SIZE).to_a
-
-      user_ids = rows.map(&:user_id).compact.uniq
-      existing = User.where(id: user_ids).pluck(:id).to_set
-      reviewables =
-        ReviewableUser
-          .where(target_type: "User", target_id: user_ids)
-          .pluck(:target_id, :id)
-          .to_h
+      states = states_for(rows)
 
       render json: {
                filter: filter,
                total: total,
                offset: offset,
                page_size: PAGE_SIZE,
+               counts: FILTERS.to_h { |f| [f, scope_for(f).count] },
+               thresholds: {
+                 review: SiteSetting.vetter_abuseipdb_review_score,
+                 silence: SiteSetting.vetter_abuseipdb_silence_score,
+               },
                checks:
                  rows.map do |c|
                    {
                      id: c.id,
                      created_at: c.created_at,
-                     user_id: existing.include?(c.user_id) ? c.user_id : nil,
+                     user_id: states[:existing].include?(c.user_id) ? c.user_id : nil,
                      username: c.username,
                      ip_address: c.ip_address&.to_s,
                      tier: c.tier,
                      outcome: c.outcome,
                      matches: c.matches.to_s.split(" | "),
+                     findings: c.findings,
                      abuseipdb_score: c.abuseipdb_score,
+                     abuseipdb_reports: c.abuseipdb_reports,
+                     abuseipdb_last_reported_at: c.abuseipdb_last_reported_at,
+                     abuseipdb_categories: c.abuseipdb_categories,
                      usage_type: c.usage_type,
                      isp: c.isp,
                      country_code: c.country_code,
                      dry_run: c.dry_run,
-                     reviewable_id: reviewables[c.user_id],
+                     state: states[:by_check][c.id],
                    }
                  end,
              }
@@ -73,6 +72,7 @@ module ::DiscourseVetter
                stopforumspam: {
                  enabled: Sources::StopForumSpam.enabled?,
                },
+               reports: reports_summary,
                blocklists: {
                  enabled: SiteSetting.vetter_blocklists_enabled,
                  lists:
@@ -83,6 +83,105 @@ module ::DiscourseVetter
              }
     end
 
+    private
+
+    # "waiting" = flagged, the account still exists, and its review item is pending.
+    def scope_for(filter)
+      scope = Check.all
+      case filter
+      when "flagged"
+        scope.flagged
+      when "review", "silence"
+        scope.where(tier: filter)
+      when "waiting"
+        scope.flagged.where(
+          user_id: ReviewableUser.where(status: :pending, target_type: "User").select(:target_id),
+        )
+      else
+        scope
+      end
+    end
+
+    # What happened after each check: review decision (and by whom), deleted,
+    # IP blocked, reported to AbuseIPDB. Worked out when the page loads.
+    def states_for(rows)
+      user_ids = rows.map(&:user_id).compact.uniq
+      existing = User.where(id: user_ids).pluck(:id).to_set
+
+      reviewables =
+        ReviewableUser
+          .where(target_type: "User", target_id: user_ids)
+          .order(:id)
+          .pluck(:target_id, :id, :status)
+          .to_h { |uid, id, status| [uid, { id: id, status: status }] }
+
+      deciders =
+        ReviewableHistory
+          .where(reviewable_id: reviewables.values.map { |r| r[:id] }, reviewable_history_type: ReviewableHistory.types[:transitioned])
+          .order(:id)
+          .pluck(:reviewable_id, :created_by_id)
+          .to_h
+      names = User.where(id: deciders.values.uniq).pluck(:id, :username).to_h
+
+      ips = rows.filter_map { |c| c.ip_address&.to_s }.uniq
+      blocked =
+        ScreenedIpAddress
+          .where(action_type: ScreenedIpAddress.actions[:block], ip_address: ips)
+          .pluck(:ip_address)
+          .map(&:to_s)
+          .to_set
+      reported = reported_ips
+
+      by_check =
+        rows.to_h do |c|
+          r = reviewables[c.user_id]
+          ip = c.ip_address&.to_s
+          [
+            c.id,
+            {
+              review_status: r && r[:status].to_s,
+              reviewable_id: r && r[:id],
+              decided_by: r && names[deciders[r[:id]]],
+              deleted: c.user_id.present? && !existing.include?(c.user_id),
+              blocked: ip.present? && blocked.include?(ip),
+              reported: ip.present? && reported.include?(ip),
+            },
+          ]
+        end
+
+      { existing: existing, by_check: by_check }
+    end
+
+    def report_logs
+      UserHistory.where(
+        action: UserHistory.actions[:custom_staff],
+        custom_type: "vetter_report",
+      )
+    end
+
+    def reported_ips
+      report_logs
+        .where("created_at > ?", Check::RETENTION.ago)
+        .pluck(:details)
+        .filter_map { |d| d.to_s[/^ip: (\S+)/, 1] }
+        .to_set
+    end
+
+    def reports_summary
+      logs = report_logs
+      {
+        today: logs.where("created_at > ?", Time.zone.now.beginning_of_day).count,
+        last_7_days: logs.where("created_at > ?", 7.days.ago).count,
+        total: logs.count,
+        recent:
+          logs
+            .order(id: :desc)
+            .limit(10)
+            .pluck(:created_at, :details)
+            .map { |at, d| { at: at, ip: d.to_s[/^ip: (\S+)/, 1] } },
+      }
+    end
+
     # Lists downloaded before 0.5.0 have no status record yet: show their size.
     def list_status(url)
       status = Sources::Blocklists.status(url)
@@ -91,6 +190,8 @@ module ::DiscourseVetter
       ranges = Sources::Blocklists.ranges_for(url)
       ranges ? { entries: ranges[4].size + ranges[6].size, earlier: true } : {}
     end
+
+    public
 
     # POST /admin/plugins/discourse-vetter/api/test.json  ip=... email=...
     # Runs the same checks as a sign-up, without recording or acting on anything.
@@ -126,6 +227,10 @@ module ::DiscourseVetter
                note: note,
                tier: vetted.tier,
                abuseipdb_score: vetted.abuseipdb_score,
+               abuseipdb_reports: vetted.abuseipdb&.total_reports,
+               abuseipdb_last_reported_at: vetted.abuseipdb&.last_reported_at,
+               abuseipdb_categories: vetted.abuseipdb&.categories&.join(", "),
+               findings: vetted.matches.map(&:as_finding),
                usage_type: vetted.abuseipdb&.usage_type,
                isp: vetted.abuseipdb&.isp,
                country_code: vetted.abuseipdb&.country_code,

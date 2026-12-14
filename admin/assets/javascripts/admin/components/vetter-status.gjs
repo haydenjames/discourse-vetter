@@ -10,7 +10,18 @@ import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import dFormatDate from "discourse/ui-kit/helpers/d-format-date";
 import { i18n } from "discourse-i18n";
-import { networkLabel } from "./vetter-signups";
+import { abuseipdbUrl, networkLabel, shortAgo } from "./vetter-signups";
+
+// 108.52.157.223 → 108.52.x.x (IPv6: first two groups)
+function maskIp(ip) {
+  if (!ip) {
+    return "";
+  }
+  if (ip.includes(":")) {
+    return `${ip.split(":").slice(0, 2).join(":")}:…`;
+  }
+  return `${ip.split(".").slice(0, 2).join(".")}.x.x`;
+}
 
 // Status tab: mode, recent numbers, source health, and a test box.
 export default class VetterStatus extends Component {
@@ -48,6 +59,14 @@ export default class VetterStatus extends Component {
     return (this.status?.blocklists?.lists || []).map((l) => ({
       ...l,
       tierLabel: i18n(`admin.vetter.tier_${l.tier}`),
+    }));
+  }
+
+  get recentReports() {
+    return (this.status?.reports?.recent || []).map((r) => ({
+      ago: shortAgo(r.at),
+      masked: maskIp(r.ip),
+      url: r.ip ? abuseipdbUrl(r.ip) : null,
     }));
   }
 
@@ -197,6 +216,39 @@ export default class VetterStatus extends Component {
                   {{/each}}
                 </tbody>
               </table>
+            {{/if}}
+          </:content>
+        </AdminConfigAreaCard>
+
+        <AdminConfigAreaCard @heading="admin.vetter.status_page.reports">
+          <:content>
+            <div class="vetter-stats">
+              <div><strong>{{this.status.reports.today}}</strong>
+                <span>{{i18n "admin.vetter.status_page.today"}}</span></div>
+              <div><strong>{{this.status.reports.last_7_days}}</strong>
+                <span>{{i18n "admin.vetter.status_page.last_7_days"}}</span></div>
+              <div><strong>{{this.status.reports.total}}</strong>
+                <span>{{i18n "admin.vetter.status_page.total"}}</span></div>
+            </div>
+            <p class="vetter-muted">{{i18n
+                "admin.vetter.status_page.reports_help"
+              }}</p>
+            {{#if this.recentReports.length}}
+              <ul class="vetter-recent">
+                {{#each this.recentReports as |r|}}
+                  <li>
+                    <span class="vetter-muted">{{r.ago}}</span>
+                    <span class="vetter-ip-value">{{r.masked}}</span>
+                    {{#if r.url}}
+                      <a
+                        href={{r.url}}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >AbuseIPDB ↗</a>
+                    {{/if}}
+                  </li>
+                {{/each}}
+              </ul>
             {{/if}}
           </:content>
         </AdminConfigAreaCard>

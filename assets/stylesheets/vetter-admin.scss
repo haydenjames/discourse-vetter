@@ -34,9 +34,8 @@
   .vetter-ip {
     max-width: 14em;
 
-    .vetter-ip-value {
-      display: block;
-      margin-bottom: 0.25em;
+    .vetter-copy {
+      padding: 0.15em 0.3em;
     }
 
     &.--v4 .vetter-ip-value {
@@ -135,6 +134,152 @@
 
     .vetter-match {
       margin-top: 0.4em;
+    }
+  }
+
+  .vetter-count {
+    margin-left: 0.35em;
+    opacity: 0.75;
+    font-weight: normal;
+  }
+
+  .vetter-ip-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3em;
+    align-items: center;
+    margin: 0.2em 0;
+  }
+
+  .vetter-score {
+    font-weight: bold;
+    white-space: nowrap;
+
+    &.--high {
+      color: var(--danger);
+    }
+
+    &.--mid {
+      color: var(--highlight-high, #b8860b);
+    }
+
+    &.--low {
+      color: var(--primary-medium);
+      font-weight: normal;
+    }
+  }
+
+  .vetter-sub,
+  .vetter-muted {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+  }
+
+  .vetter-sub {
+    white-space: nowrap;
+  }
+
+  .vetter-state {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+    margin-top: 0.2em;
+
+    &.--waiting {
+      color: var(--highlight-high, #b8860b);
+      font-weight: 600;
+    }
+  }
+
+  .vetter-ok {
+    color: var(--success);
+  }
+
+  .vetter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3em;
+    align-items: center;
+  }
+
+  .vetter-chip {
+    display: inline-block;
+    padding: 0 0.6em;
+    border-radius: 1em;
+    border: 1px solid var(--primary-low-mid);
+    background: var(--primary-very-low);
+    color: var(--primary);
+    font-size: var(--font-down-1);
+    white-space: nowrap;
+    max-width: 22em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    strong {
+      margin-right: 0.2em;
+    }
+
+    &.--review {
+      border-color: var(--highlight-medium);
+    }
+
+    &.--silence {
+      border-color: var(--danger-medium);
+    }
+
+    &.--more {
+      border-style: dashed;
+      color: var(--primary-medium);
+      cursor: pointer;
+    }
+  }
+
+  a.vetter-chip:hover {
+    text-decoration: underline;
+  }
+
+  .vetter-expand {
+    font-size: var(--font-down-1);
+    padding: 0;
+  }
+
+  .vetter-dash {
+    color: var(--primary-medium);
+  }
+
+  tr.--expanded td {
+    border-bottom: none;
+  }
+
+  .vetter-detail-row td {
+    background: var(--primary-very-low);
+    font-size: var(--font-down-1);
+  }
+
+  .vetter-stats {
+    display: flex;
+    gap: 2em;
+    margin-bottom: 0.5em;
+
+    strong {
+      display: block;
+      font-size: var(--font-up-3);
+    }
+
+    span {
+      color: var(--primary-medium);
+      font-size: var(--font-down-1);
+    }
+  }
+
+  .vetter-recent {
+    list-style: none;
+    margin: 0.5em 0 0;
+    padding: 0;
+
+    li {
+      display: flex;
+      gap: 1em;
+      padding: 0.2em 0;
     }
   }
 }

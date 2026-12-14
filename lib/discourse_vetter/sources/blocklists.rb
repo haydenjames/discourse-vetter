@@ -236,6 +236,20 @@ module ::DiscourseVetter
           "#{key(url)}:version"
         end
 
+        # Compact names for the Sign-ups tab: "Spamhaus" / "DROP", "CrowdSec" / "list".
+        def label_for(url)
+          host = URI.parse(url).host.to_s rescue ""
+          return "Spamhaus" if host.include?("spamhaus")
+          return "CrowdSec" if host.include?("crowdsec")
+          return "FireHOL" if url.include?("firehol")
+          host.sub(/\Awww\./, "").presence || "IP list"
+        end
+
+        def short_for(url)
+          return "DROP" if url.include?("spamhaus") && url.include?("drop")
+          "listed"
+        end
+
         # Hides credentials (user:password@) and query strings (?token=...) in logs.
         def safe(url)
           url.to_s.sub(%r{\A([a-z][a-z0-9+.-]*://)[^/@]*@}i, '\1').split(/[?#]/, 2).first
@@ -259,7 +273,14 @@ module ::DiscourseVetter
           next unless candidate && value <= candidate[1]
 
           return(
-            Match.new(source: "Blocklist", tier: tier, detail: "listed on #{self.class.safe(url)}")
+            Match.new(
+              source: "Blocklist",
+              tier: tier,
+              label: self.class.label_for(url),
+              short: self.class.short_for(url),
+              ip_related: true,
+              detail: "listed on #{self.class.safe(url)}",
+            )
           )
         end
         nil

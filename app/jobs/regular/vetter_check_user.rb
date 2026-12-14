@@ -58,6 +58,10 @@ module ::Jobs
         usage_type: vetted.abuseipdb&.usage_type&.truncate(100),
         isp: vetted.abuseipdb&.isp&.truncate(200),
         country_code: vetted.abuseipdb&.country_code&.truncate(10),
+        abuseipdb_reports: vetted.abuseipdb&.total_reports,
+        abuseipdb_last_reported_at: vetted.abuseipdb&.last_reported_at,
+        abuseipdb_categories: vetted.abuseipdb&.categories&.join(", ")&.truncate(200).presence,
+        findings: vetted.matches.map(&:as_finding).presence,
         dry_run: SiteSetting.vetter_dry_run,
       )
     rescue StandardError => e

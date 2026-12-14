@@ -15,6 +15,10 @@ RSpec.describe Jobs::VetterCheckUser do
     SiteSetting.vetter_abuseipdb_review_score = 10
     SiteSetting.vetter_abuseipdb_silence_score = 75
     SiteSetting.vetter_abuseipdb_cache_hours = 0
+    stub_request(:get, %r{https://api\.abuseipdb\.com/api/v2/reports}).to_return(
+      status: 200,
+      body: { data: { results: [] } }.to_json,
+    )
   end
 
   def stub_abuseipdb(score:, reports: 3, whitelisted: false, status: 200)

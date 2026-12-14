@@ -51,6 +51,63 @@ RSpec.describe Jobs::VetterReportIp do
     expect(a_request(:post, report_url)).not_to have_been_made
   end
 
+  describe "report comment" do
+    fab!(:admin)
+
+    before do
+      DiscourseVetter::Check.create!(
+        username: "spammer",
+        ip_address: "203.0.113.9",
+        tier: "review",
+        outcome: "queued for review",
+        abuseipdb_score: 21,
+        findings: [
+          { label: "AbuseIPDB", short: "Web Spam", tier: "review", ip_related: true },
+          { label: "SFS email", short: "24× · 84%", tier: "silence", ip_related: false },
+          { label: "SFS IP", short: "17× · 79%", tier: "silence", ip_related: true },
+        ],
+      )
+    end
+
+    def reject_with(reason)
+      reviewable = Fabricate(:reviewable_user)
+      reviewable.update_columns(reject_reason: reason)
+      UserHistory.create!(
+        action: UserHistory.actions[:delete_user],
+        acting_user_id: admin.id,
+        ip_address: "203.0.113.9",
+        reviewable_id: reviewable.id,
+      )
+    end
+
+    it "adds IP findings but never the email ones" do
+      comment = described_class.comment_for("203.0.113.9")
+      expect(comment).to eq(
+        "Forum spam account, blocked by staff. Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%.",
+      )
+    end
+
+    it "leaves out the moderator note unless enabled" do
+      reject_with("obvious bot")
+      expect(described_class.comment_for("203.0.113.9")).not_to include("obvious bot")
+    end
+
+    it "adds a cleaned moderator note when enabled" do
+      SiteSetting.vetter_report_include_reject_reason = true
+      reject_with("bot from bob@example.com, see https://example.com/x and @alice")
+      comment = described_class.comment_for("203.0.113.9")
+      expect(comment).to include("Moderator note: bot from [email], see [link] and [user]")
+      expect(comment).not_to include("example.com")
+    end
+
+    it "can leave out the findings" do
+      SiteSetting.vetter_report_include_findings = false
+      expect(described_class.comment_for("203.0.113.9")).to eq(
+        "Forum spam account, blocked by staff.",
+      )
+    end
+  end
+
   describe "screened IP hook" do
     it "enqueues a report when a single IP is blocked" do
       expect_enqueued_with(job: :vetter_report_ip, args: { ip: "198.51.100.7" }) do

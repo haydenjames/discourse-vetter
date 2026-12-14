@@ -63,6 +63,10 @@ module ::DiscourseVetter
           matches << Match.new(
             source: "StopForumSpam",
             tier: tier,
+            label: "SFS #{label}",
+            short: "#{entry["frequency"].to_i}× · #{confidence.round}%",
+            link: key == "ip" ? "sfs_ip" : nil,
+            ip_related: key == "ip",
             detail:
               "#{label} listed #{entry["frequency"].to_i} times, confidence #{confidence.round}%" \
                 "#{entry["lastseen"].present? ? ", last seen #{entry["lastseen"]}" : ""}",

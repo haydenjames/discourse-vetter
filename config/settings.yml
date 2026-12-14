@@ -112,3 +112,11 @@ discourse_vetter:
     default: "Forum spam account, blocked by staff."
     client: false
     area: "vetter_reporting"
+  vetter_report_include_findings:
+    default: true
+    client: false
+    area: "vetter_reporting"
+  vetter_report_include_reject_reason:
+    default: false
+    client: false
+    area: "vetter_reporting"

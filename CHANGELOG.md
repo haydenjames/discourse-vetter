@@ -2,6 +2,26 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.7.0] - 2026-12-14
+
+### Changed
+- **Sign-ups tab redesign** (fewer clicks, shorter rows):
+  - The AbuseIPDB score links straight to the IP's AbuseIPDB page, with report count and last report.
+  - **Result** shows the current state: waiting for review (with a link), approved by, rejected, deleted, IP blocked and reported to AbuseIPDB.
+  - **Why** shows short labels per source; ▸ details expands the full findings, report categories and what happened. Rows from earlier versions get short labels too.
+  - After **Show**: copy button, IP Lookup and a StopForumSpam link.
+  - Filter counts and a new **Waiting** filter.
+- AbuseIPDB checks also record the report categories (e.g. Web Spam, Brute-Force) and when the IP was last reported.
+
+### Added
+- **Reports to AbuseIPDB** card on the Status tab: today, last 7 days, total and the most recent.
+- Reports include what the plugin found about the IP at sign-up (`vetter_report_include_findings`, on by default).
+- Optional moderator note in reports (`vetter_report_include_reject_reason`, off by default): the reject reason from the review queue, with emails, links and @usernames removed.
+
+### Upgrading from 0.6.0
+- A migration adds four columns to `discourse_vetter_checks`.
+- Reports now include the plugin's IP findings. Turn off `vetter report include findings` to keep only the fixed comment.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

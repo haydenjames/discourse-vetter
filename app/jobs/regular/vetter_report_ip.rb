@@ -4,6 +4,11 @@ module ::Jobs
   class VetterReportIp < ::Jobs::Base
     sidekiq_options retry: false
 
+    # Report comments are public on AbuseIPDB, so anything taken from the
+    # forum is cleaned first and the whole comment is capped at their limit.
+    MAX_COMMENT = 1024
+    MAX_NOTE = 300
+
     def execute(args)
       return unless SiteSetting.vetter_enabled && SiteSetting.vetter_report_blocked_ips
       return if SiteSetting.vetter_abuseipdb_api_key.blank?
@@ -23,7 +28,7 @@ module ::Jobs
         ::DiscourseVetter::Sources::Abuseipdb.new.report(
           ip,
           categories: categories,
-          comment: SiteSetting.vetter_report_comment.to_s.truncate(1024),
+          comment: self.class.comment_for(ip),
         )
 
       if reported
@@ -32,6 +37,58 @@ module ::Jobs
           { ip: ip, categories: categories.join(",") },
         )
       end
+    end
+
+    def self.comment_for(ip)
+      parts = [SiteSetting.vetter_report_comment.to_s.strip]
+      parts << findings_for(ip) if SiteSetting.vetter_report_include_findings
+      parts << note_for(ip) if SiteSetting.vetter_report_include_reject_reason
+      parts.compact_blank.join(" ").truncate(MAX_COMMENT)
+    end
+
+    # "Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%." Only matches about
+    # the IP, never the ones about the email address.
+    def self.findings_for(ip)
+      check =
+        ::DiscourseVetter::Check
+          .where(ip_address: ip)
+          .where.not(tier: nil)
+          .where("created_at > ?", 30.days.ago)
+          .order(id: :desc)
+          .first
+      return nil if check.nil? || check.findings.blank?
+
+      items =
+        check.findings.filter_map do |f|
+          next unless f["ip_related"]
+          f["label"] == "AbuseIPDB" ? "AbuseIPDB #{check.abuseipdb_score}%" : "#{f["label"]} #{f["short"]}"
+        end
+      items.any? ? "Flagged at sign-up: #{items.uniq.join(", ")}." : nil
+    end
+
+    # The reason a moderator typed when rejecting the account in the review
+    # queue (Reject → Delete and block), cleaned of personal details.
+    def self.note_for(ip)
+      deletion =
+        UserHistory
+          .where(action: UserHistory.actions[:delete_user], ip_address: ip)
+          .where.not(reviewable_id: nil)
+          .where("created_at > ?", 1.hour.ago)
+          .order(id: :desc)
+          .first
+      note = Reviewable.find_by(id: deletion&.reviewable_id)&.reject_reason
+      note = clean(note)
+      note.present? ? "Moderator note: #{note}" : nil
+    end
+
+    def self.clean(text)
+      text
+        .to_s
+        .gsub(/[\w.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/, "[email]")
+        .gsub(%r{https?://\S+|www\.\S+}i, "[link]")
+        .gsub(/(?<![\w\]])@[\w.-]+/, "[user]")
+        .squish
+        .truncate(MAX_NOTE)
     end
   end
 end

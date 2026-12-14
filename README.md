@@ -41,8 +41,13 @@ Each source can be switched on or off. The staff log and review note say exactly
 
 **Admin → Plugins → Vetter** has these tabs:
 
-- **Sign-ups**: every sign-up the plugin has checked, newest first, including clean ones. Each row shows the network type, provider and country, the AbuseIPDB score, the result (clean, review or silence), what happened, which sources matched and why, and links to the user and their review item. IPs are hidden until you click **Show** (or **Show all IPs**); a shown IP has Discourse's own **IP Lookup** button next to it. Filter by all, flagged, review or silence. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
-- **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; and, for each IP list, its number of entries, when it was last downloaded and any download error.
+- **Sign-ups**: every sign-up the plugin has checked, newest first, including clean ones. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
+  - **AbuseIPDB score** links straight to the IP's AbuseIPDB page (one click), with the number of reports and when it was last reported.
+  - **Result** shows the current state: *Waiting for review* (with a link), *Approved by …*, *Rejected*, *Deleted*, plus *blocked* and *reported ✓* once staff have blocked the IP.
+  - **Why** shows short labels per source (e.g. `SFS IP 17× · 79%`, `Hosting Vultr`, `AbuseIPDB Web Spam · Brute-Force`); **▸ details** expands the full findings, report categories and what happened.
+  - **IP** shows the network type, provider and country. The IP itself is hidden until you click **Show** (or **Show all IPs**), then has a copy button, Discourse's **IP Lookup** and a StopForumSpam link.
+  - Filters with counts: all, flagged, review, silence and **waiting** (flagged and not yet approved or rejected).
+- **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; reports sent to AbuseIPDB (today, 7 days, total, and the most recent); and, for each IP list, its number of entries, when it was last downloaded and any download error.
 - **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.
 - **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**: the settings for each part. **Settings** lists everything.
 
@@ -104,7 +109,11 @@ On the **Reporting** tab, turn on `vetter report blocked ips` to report an IP wh
 
 Verifying a domain you own under **Account → Webmasters** is also worth doing. It adds a ✓ to your reports, gives them more weight, and raises your daily limits from 1,000 to 3,000 checks and reports.
 
-Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comment `Forum spam account, blocked by staff.` No usernames, email addresses or post content are sent. Change both in the settings.
+Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comment `Forum spam account, blocked by staff.`, followed by what the plugin found at sign-up, for example `Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%.` Only findings about the IP are included, never the email address. Reports are sent about 30 seconds after the block.
+
+Optionally (`vetter report include reject reason`, off by default) the reason a moderator typed when rejecting the account in the review queue is added as `Moderator note: …`. Reports are public on AbuseIPDB, so email addresses, links and @usernames are removed from the note automatically, and it is cut to 300 characters. AbuseIPDB reports can't be edited afterwards, only deleted.
+
+No usernames, email addresses or post content are sent.
 
 ## Blocklists
 
@@ -152,10 +161,12 @@ On CrowdSec's free plan an integration may be downloaded **once every 24 hours**
 | Reporting | `vetter_report_blocked_ips` | off | Report IPs that staff block to AbuseIPDB |
 | Reporting | `vetter_report_categories` | 10, 12 | AbuseIPDB category IDs for reports |
 | Reporting | `vetter_report_comment` | Forum spam account, blocked by staff. | Comment sent with reports |
+| Reporting | `vetter_report_include_findings` | on | Add the plugin's IP findings to reports |
+| Reporting | `vetter_report_include_reject_reason` | off | Add the moderator's reject reason (cleaned) to reports |
 
 ## API limits
 
-Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified webmasters get 3,000. StopForumSpam lookups are free. Blocklists cost one download per list per day.
+Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified webmasters get 3,000. For IPs that have reports, the plugin also makes one call to AbuseIPDB's separate `reports` endpoint to get the report categories; if that limit is reached, categories are simply left out. StopForumSpam lookups are free. Blocklists cost one download per list per day.
 
 ## Privacy
 

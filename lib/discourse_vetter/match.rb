@@ -4,14 +4,31 @@ module ::DiscourseVetter
   # One source flagging a sign-up, e.g.
   # source: "AbuseIPDB", tier: :silence, detail: "score 87%, 14 reports".
   # Tiers: :review (review queue only) and :silence (silence + review queue).
+  #
+  # label/short are the compact form for the Sign-ups tab ("SFS IP", "17× · 79%").
+  # link is "abuseipdb" or "sfs_ip" when there is a public page for the IP.
+  # ip_related is false for matches about the email address, which are never
+  # mentioned in AbuseIPDB reports.
   Match =
-    Struct.new(:source, :detail, :tier, keyword_init: true) do
+    Struct.new(:source, :detail, :tier, :label, :short, :link, :ip_related, keyword_init: true) do
       def silence?
         tier == :silence
       end
 
       def to_s
         "#{source} (#{tier}): #{detail}"
+      end
+
+      def as_finding
+        {
+          source: source,
+          tier: tier.to_s,
+          label: label || source,
+          short: short.presence || detail.to_s.truncate(40),
+          detail: detail,
+          link: link,
+          ip_related: ip_related != false,
+        }
       end
     end
 

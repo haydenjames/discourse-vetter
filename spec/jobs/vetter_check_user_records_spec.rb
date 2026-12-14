@@ -9,6 +9,14 @@ RSpec.describe Jobs::VetterCheckUser do
     SiteSetting.vetter_abuseipdb_cache_hours = 0
     SiteSetting.vetter_stopforumspam_enabled = false
     SiteSetting.vetter_blocklists_enabled = false
+    stub_request(:get, %r{https://api\.abuseipdb\.com/api/v2/reports}).to_return(
+      status: 200,
+      body: {
+        data: {
+          results: [{ categories: [18, 10] }, { categories: [10, 21] }, { categories: [10] }],
+        },
+      }.to_json,
+    )
   end
 
   def stub_abuseipdb(score, usage: "Fixed Line ISP", isp: "Example ISP", country: "US")
@@ -22,6 +30,8 @@ RSpec.describe Jobs::VetterCheckUser do
         data: {
           abuseConfidenceScore: score,
           totalReports: 1,
+          numDistinctUsers: 1,
+          lastReportedAt: "2026-12-12T10:00:00+00:00",
           usageType: usage,
           isp: isp,
           countryCode: country,
@@ -183,5 +193,24 @@ RSpec.describe Jobs::VetterCheckUser do
       described_class.new.execute(user_id: user.id)
       expect(DiscourseVetter::Check.last.tier).to be_nil
     end
+  end
+
+  it "stores AbuseIPDB categories, last report and short labels" do
+    SiteSetting.vetter_dry_run = true
+    stub_abuseipdb(40)
+    described_class.new.execute(user_id: user.id)
+
+    check = DiscourseVetter::Check.last
+    expect(check.abuseipdb_categories).to eq("Web Spam, Brute-Force, Web App Attack")
+    expect(check.abuseipdb_reports).to eq(1)
+    expect(check.abuseipdb_last_reported_at).to be_present
+    finding = check.findings.first
+    expect(finding).to include(
+      "label" => "AbuseIPDB",
+      "short" => "Web Spam · Brute-Force",
+      "link" => "abuseipdb",
+      "tier" => "review",
+      "ip_related" => true,
+    )
   end
 end

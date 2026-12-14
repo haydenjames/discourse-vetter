@@ -28,6 +28,9 @@ module ::DiscourseVetter
         Match.new(
           source: "History",
           tier: :review,
+          label: "History",
+          short: username,
+          ip_related: true,
           detail: "IP used by #{username}, deleted by staff on #{row.created_at.to_date.iso8601}",
         )
       rescue StandardError => e

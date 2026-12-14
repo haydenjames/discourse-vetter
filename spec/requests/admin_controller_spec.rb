@@ -11,6 +11,10 @@ RSpec.describe DiscourseVetter::AdminController do
     SiteSetting.vetter_abuseipdb_cache_hours = 0
     SiteSetting.vetter_stopforumspam_enabled = false
     SiteSetting.vetter_blocklists_enabled = false
+    stub_request(:get, %r{https://api\.abuseipdb\.com/api/v2/reports}).to_return(
+      status: 200,
+      body: { data: { results: [] } }.to_json,
+    )
   end
 
   describe "access" do
@@ -55,11 +59,44 @@ RSpec.describe DiscourseVetter::AdminController do
       expect(response.parsed_body["total"]).to eq(0)
     end
 
+    it "shows the current state and counts, and filters waiting items" do
+      reviewable = ReviewableUser.needs_review!(target: user, created_by: Discourse.system_user)
+      flagged_user_check =
+        DiscourseVetter::Check.create!(
+          user_id: user.id,
+          username: user.username,
+          ip_address: "203.0.113.20",
+          tier: "review",
+          outcome: "queued for review",
+        )
+      ScreenedIpAddress.create!(ip_address: "203.0.113.20", action_type: ScreenedIpAddress.actions[:block])
+      StaffActionLogger.new(Discourse.system_user).log_custom("vetter_report", { ip: "203.0.113.20" })
+
+      get "/admin/plugins/discourse-vetter/api/checks.json", params: { filter: "waiting" }
+      json = response.parsed_body
+      expect(json["checks"].map { |c| c["id"] }).to eq([flagged_user_check.id])
+      expect(json["counts"]).to include("all" => 3, "flagged" => 2, "waiting" => 1)
+      state = json["checks"].first["state"]
+      expect(state).to include(
+        "review_status" => "pending",
+        "reviewable_id" => reviewable.id,
+        "blocked" => true,
+        "reported" => true,
+        "deleted" => false,
+      )
+
+      reviewable.perform(admin, :approve_user)
+      get "/admin/plugins/discourse-vetter/api/checks.json"
+      row = response.parsed_body["checks"].find { |c| c["id"] == flagged_user_check.id }
+      expect(row["state"]).to include("review_status" => "approved", "decided_by" => admin.username)
+      expect(response.parsed_body["counts"]["waiting"]).to eq(0)
+    end
+
     it "links the review item" do
       reviewable = ReviewableUser.needs_review!(target: user, created_by: Discourse.system_user)
       get "/admin/plugins/discourse-vetter/api/checks.json"
       row = response.parsed_body["checks"].find { |c| c["username"] == user.username }
-      expect(row["reviewable_id"]).to eq(reviewable.id)
+      expect(row["state"]["reviewable_id"]).to eq(reviewable.id)
     end
   end
 
@@ -78,6 +115,14 @@ RSpec.describe DiscourseVetter::AdminController do
       expect(json["abuseipdb"]["enabled"]).to eq(true)
       expect(response.body).not_to include("secret")
       expect(json["blocklists"]["lists"].map { |l| l["tier"] }).to include("review")
+    end
+
+    it "counts reports to AbuseIPDB" do
+      StaffActionLogger.new(Discourse.system_user).log_custom("vetter_report", { ip: "203.0.113.30" })
+      get "/admin/plugins/discourse-vetter/api/status.json"
+      reports = response.parsed_body["reports"]
+      expect(reports).to include("today" => 1, "last_7_days" => 1, "total" => 1)
+      expect(reports["recent"].first["ip"]).to eq("203.0.113.30")
     end
 
     it "shows the size of lists downloaded before status was recorded" do
