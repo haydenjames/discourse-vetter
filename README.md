@@ -2,13 +2,13 @@
 
 > **Beta.** discourse-vetter runs in production on [LinuxCommunity.io](https://linuxcommunity.io) and is still being refined. It was tested privately for about a year before this public release, which is why the repository history is short. Feedback and bug reports are very welcome; see [Support](#support).
 
-A Discourse plugin that vets every new sign-up against several spam and abuse sources, and reports confirmed spammers back to AbuseIPDB and StopForumSpam, so other communities are protected too.
+A Discourse plugin that vets every new sign-up against several spam and abuse sources, and reports confirmed spammers back to AbuseIPDB and StopForumSpam, so other communities are protected too. Optionally, it also keeps a Cloudflare IP list in sync with the IPs your staff block, so one Cloudflare rule can challenge them before they reach your forum.
 
 ![Sign-ups tab: every checked sign-up, one line each, with result, network, AbuseIPDB score and reason](docs/screenshots/sign-ups.png)
 
 Spam accounts usually come from IP addresses and email addresses that other sites have already reported. discourse-vetter checks each new account in the background and, if any enabled source flags it, logs it, sends it to the review queue, or silences it. It works alongside Akismet, Discourse AI spam detection and the built-in new-user limits, and catches spammers at sign-up instead of after their first post.
 
-> discourse-vetter uses AbuseIPDB, StopForumSpam, Spamhaus and any IP blocklist you configure. It is not affiliated with or endorsed by any of them.
+> discourse-vetter uses AbuseIPDB, StopForumSpam, Spamhaus, Cloudflare and any IP blocklist you configure. It is not affiliated with or endorsed by any of them.
 
 ## Early results
 
