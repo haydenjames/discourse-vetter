@@ -163,9 +163,11 @@ Optionally (`vetter report stopforumspam`, off by default) confirmed spammers ar
 - **StopForumSpam requires the username, email address and IP** together, and its database is public. Mention this in your privacy policy before turning it on.
 - The plugin doesn't store the email: when staff delete the account it holds the username, email and IP in Redis for up to 15 minutes, just long enough to send the report, and sends it once even if two IPs are blocked. Staff logs record only the IP and username.
 - Needs a free StopForumSpam API key (`vetter stopforumspam api key`); checks don't need one, only reporting does. StopForumSpam only gives API keys to members of its forum:
-  1. **Create Account** at [stopforumspam.com](https://www.stopforumspam.com) and log in.
-  2. Go to **User Panel → Get API Key** ([stopforumspam.com/signup](https://www.stopforumspam.com/signup)) and request a key.
-  3. Copy it from **User Panel → API Keys** ([stopforumspam.com/keys](https://www.stopforumspam.com/keys)) into `vetter stopforumspam api key` on the Reporting tab.
+  1. **Create Account** at [stopforumspam.com](https://www.stopforumspam.com) (this registers you on their forum), then log in.
+  2. Go to **User Panel → Get API Key** ([stopforumspam.com/signup](https://www.stopforumspam.com/signup)). Enter your name and your forum's website, then click **I accept the rules**. The key is shown on screen and emailed to you.
+  3. Your keys are always listed under **User Panel → API Keys** ([stopforumspam.com/keys](https://www.stopforumspam.com/keys)). Paste the key into `vetter stopforumspam api key` on the Reporting tab, and tick `vetter report stopforumspam` to turn reporting on.
+- On the same sign-up page you can ask to have your site listed on StopForumSpam's [contributors page](https://www.stopforumspam.com/contributors).
+- By using an API key you agree to StopForumSpam's rules: only submit real spammers, never people you just don't like. Vetter only reports accounts that your staff delete and block.
 
 ## Blocklists
 
