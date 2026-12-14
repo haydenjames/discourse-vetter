@@ -1,10 +1,28 @@
 # discourse-vetter
 
+> **Beta.** discourse-vetter runs in production on [LinuxCommunity.io](https://linuxcommunity.io) and is still being refined. Feedback and bug reports are very welcome; see [Support](#support).
+
 A Discourse plugin that vets every new sign-up against several spam and abuse sources, and can report spammer IPs back to AbuseIPDB.
+
+![Sign-ups tab: every checked sign-up, one line each, with result, network, AbuseIPDB score and reason](docs/screenshots/sign-ups.png)
 
 Spam accounts usually come from IP addresses and email addresses that other sites have already reported. discourse-vetter checks each new account in the background and, if any enabled source flags it, logs it, sends it to the review queue, or silences it. It works alongside Akismet, Discourse AI spam detection and the built-in new-user limits, and catches spammers at sign-up instead of after their first post.
 
 > discourse-vetter uses AbuseIPDB, StopForumSpam, Spamhaus and any IP blocklist you configure. It is not affiliated with or endorsed by any of them.
+
+## Early results
+
+First 3 days on LinuxCommunity.io (December 2026, beta):
+
+| | |
+|---|---|
+| Sign-ups checked | 31 |
+| Flagged | 8 (6 review, 2 silence) |
+| Confirmed spammers removed by staff | 6 |
+| Real members flagged | 1, sent to review (could still post) and approved. **Nobody was silenced wrongly.** |
+| Spammer IPs reported to AbuseIPDB | 10 |
+
+These numbers will be updated as the plugin runs longer.
 
 ## Sources
 
@@ -58,6 +76,22 @@ In the **review queue**, each sign-up Vetter flagged has a note with the exact r
 Blocked IPs are handled by Discourse itself: a blocked IP is removed after `max age unmatched ips` days (365 by default) without a new attempt, and 5 or more blocked IPs in the same /24 are merged into a range block. The Status tab shows the current count and links to both.
 
 Flagged sign-ups are also recorded in **Admin → Logs → Staff Actions** (custom type `vetter_check`). Successful AbuseIPDB reports are logged as `vetter_report`.
+
+## Screenshots
+
+**IP pop-up:** the IP stays hidden until you open it; then it shows the provider, country, AbuseIPDB details and Discourse's IP Lookup.
+
+![IP pop-up on the Sign-ups tab](docs/screenshots/ip-popup.png)
+
+**Review queue:** flagged sign-ups get a note with the exact reasons, so moderators can decide right there. Admins also get an "Open in Vetter" button.
+
+![Review item with the Vetter note and Open in Vetter button](docs/screenshots/review-item.png)
+
+**Status tab:** mode, preset picker (shows what would change before applying), sources, IP list downloads, reports to AbuseIPDB, blocked IPs and a test box.
+
+![Status tab with the preset picker](docs/screenshots/status.png)
+
+Screenshots use example data.
 
 ## Example
 
@@ -186,6 +220,10 @@ Run the tests from a [Discourse development environment](https://meta.discourse.
 ```
 LOAD_PLUGINS=1 bin/rspec plugins/discourse-vetter/spec
 ```
+
+## Support
+
+Questions, bug reports and ideas: please post in the plugin's topic on [Meta Discourse](https://meta.discourse.org) (link coming soon) or on [LinuxCommunity.io](https://linuxcommunity.io).
 
 ## Credits
 

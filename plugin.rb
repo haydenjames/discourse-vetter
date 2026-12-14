@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # name: discourse-vetter
-# about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
+# about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
 # version: 0.9.1
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
