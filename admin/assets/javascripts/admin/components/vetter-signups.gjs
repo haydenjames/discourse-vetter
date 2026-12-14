@@ -3,6 +3,7 @@ import { tracked } from "@glimmer/tracking";
 import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
+import { service } from "@ember/service";
 import { modifier } from "ember-modifier";
 import IpLookup from "discourse/admin/components/ip-lookup";
 import DMenu from "discourse/float-kit/components/d-menu";
@@ -162,6 +163,8 @@ function findingsFor(c) {
 // Sign-ups tab: one line per vetted sign-up, newest first. Details open
 // underneath on click; the IP sits in a pop-up so rows never grow.
 export default class VetterSignups extends Component {
+  @service router;
+
   @tracked filter = "all";
   @tracked checks = [];
   @tracked total = 0;
@@ -173,8 +176,9 @@ export default class VetterSignups extends Component {
   @tracked copied = null;
   @tracked onlyUser = null;
 
+  // Clicking anywhere on a row (except links, buttons and menus) opens its
   // details. Listens once on the table body; each row also has a ▸ button.
-rowClicks = modifier((element) => {
+  rowClicks = modifier((element) => {
     const handler = (event) => {
       if (event.target.closest("a, button, .fk-d-menu, input")) {
         return;
@@ -426,12 +430,20 @@ rowClicks = modifier((element) => {
   setFilter(id) {
     this.filter = id;
     this.expanded = new Set();
+    this.syncUrl();
     this.load();
   }
 
-  // Clicking anywhere on a row (except links, buttons and menus) opens its
-  
-  
+  // Keeps the address bar in step with the view, so a filtered list can be
+  // bookmarked or shared. Replaces the history entry instead of adding one.
+  syncUrl() {
+    this.router.replaceWith({
+      queryParams: {
+        filter: this.filter === "all" ? null : this.filter,
+        user: this.onlyUser || null,
+      },
+    });
+  }
 
   @action
   toggleRow(id) {
@@ -448,6 +460,7 @@ rowClicks = modifier((element) => {
   showEveryone() {
     this.onlyUser = null;
     this.expanded = new Set();
+    this.syncUrl();
     this.load();
   }
 

@@ -66,7 +66,7 @@ Each source can be switched on or off. The staff log and review note say exactly
   - **Why**: the main reason as a short label (e.g. `SFS IP 17× · 79%`, `Hosting Vultr`, `AbuseIPDB Web Spam · Brute-Force`), with "+N" when there are more.
   - Click a row (or ▸) for the full findings, report categories, a StopForumSpam check link and what happened.
   - Clean sign-ups are dimmed, and runs of three or more fold into one line ("▸ 7 clean sign-ups") that opens on click.
-  - Filters with counts: all, flagged, review, silence and **waiting** (flagged and not yet approved or rejected).
+  - Filters with counts: all, flagged, review, silence and **waiting** (flagged and not yet approved or rejected). The address bar follows the filter, so a view such as `?filter=waiting` can be bookmarked.
 - **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; reports sent to AbuseIPDB (today, 7 days, total, and the most recent); and, for each IP list, its number of entries, when it was last downloaded and any download error.
 - **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.
 - **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**: the settings for each part. **Settings** lists everything.

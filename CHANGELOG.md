@@ -2,6 +2,16 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.11.0] - 2026-12-14
+
+First public beta.
+
+### Changed
+- Status tab: the preset in use keeps a ✓ while you preview another one, so the preview and the live setting are easy to tell apart.
+- Sign-ups tab: the address bar follows the selected filter (e.g. `?filter=waiting`), so a filtered view can be bookmarked or shared.
+- Status tab, Reports: consistent labels, and the recent reports list now sits directly under its description.
+- The `vetter report blocked ips` description lists exactly what each report contains.
+
 ## [0.10.1] - 2026-12-14
 
 ### Changed

@@ -119,12 +119,21 @@ export default class VetterStatus extends Component {
   get presetButtons() {
     const current = this.status?.preset;
     const shown = this.pickedPreset || current;
-    return ["standard", "aggressive", "custom"].map((id) => ({
-      id,
-      label: i18n(`admin.vetter.status_page.preset_name_${id}`),
-      active: shown === id,
-      disabled: id === "custom",
-    }));
+    // The live preset keeps a ✓ while another one is being previewed, so
+    // "selected" (blue) and "in use" (✓) are never confused.
+    return ["standard", "aggressive", "custom"].map((id) => {
+      const name = i18n(`admin.vetter.status_page.preset_name_${id}`);
+      return {
+        id,
+        label: id === current ? `✓ ${name}` : name,
+        title:
+          id === current
+            ? i18n("admin.vetter.status_page.preset_in_use")
+            : null,
+        active: shown === id,
+        disabled: id === "custom",
+      };
+    });
   }
 
   get nowHeading() {
@@ -257,6 +266,7 @@ export default class VetterStatus extends Component {
                   {{#each this.presetButtons as |b|}}
                     <DButton
                       @translatedLabel={{b.label}}
+                      @translatedTitle={{b.title}}
                       @action={{fn this.pickPreset b.id}}
                       @disabled={{b.disabled}}
                       class={{if b.active "btn-primary" "btn-default"}}
@@ -416,13 +426,30 @@ export default class VetterStatus extends Component {
               <div><strong>{{this.status.reports.today}}</strong>
                 <span>{{i18n "admin.vetter.status_page.today"}}</span></div>
               <div><strong>{{this.status.reports.last_7_days}}</strong>
-                <span>{{i18n "admin.vetter.status_page.last_7_days"}}</span></div>
+                <span>{{i18n "admin.vetter.status_page.week"}}</span></div>
               <div><strong>{{this.status.reports.total}}</strong>
                 <span>{{i18n "admin.vetter.status_page.total"}}</span></div>
             </div>
             <p class="vetter-muted">{{i18n
                 "admin.vetter.status_page.reports_help"
               }}</p>
+            {{#if this.recentReports.length}}
+              <ul class="vetter-recent">
+                {{#each this.recentReports as |r|}}
+                  <li>
+                    <span class="vetter-muted">{{r.ago}}</span>
+                    <span class="vetter-ip-value">{{r.masked}}</span>
+                    {{#if r.url}}
+                      <a
+                        href={{r.url}}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >AbuseIPDB ↗</a>
+                    {{/if}}
+                  </li>
+                {{/each}}
+              </ul>
+            {{/if}}
             {{#if this.status.reports.stopforumspam.enabled}}
               <p>{{i18n
                   "admin.vetter.status_page.sfs_reports"
@@ -446,23 +473,6 @@ export default class VetterStatus extends Component {
                   days=this.status.blocked_ips.expire_days
                 }}</a>
             </p>
-            {{#if this.recentReports.length}}
-              <ul class="vetter-recent">
-                {{#each this.recentReports as |r|}}
-                  <li>
-                    <span class="vetter-muted">{{r.ago}}</span>
-                    <span class="vetter-ip-value">{{r.masked}}</span>
-                    {{#if r.url}}
-                      <a
-                        href={{r.url}}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >AbuseIPDB ↗</a>
-                    {{/if}}
-                  </li>
-                {{/each}}
-              </ul>
-            {{/if}}
           </:content>
         </AdminConfigAreaCard>
 
