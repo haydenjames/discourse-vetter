@@ -2,6 +2,15 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.10.0] - 2026-12-14
+
+### Added
+- **Report confirmed spammers to StopForumSpam** (`vetter_report_stopforumspam`, off by default, with `vetter_stopforumspam_api_key`). Sent only when staff delete an account and block its IP (Delete spammer, or Reject → Delete and block); StopForumSpam requires the username, email address and IP. The email is held in Redis for at most 15 minutes for the report and never stored by the plugin; staff logs record only the IP and username. One report per account.
+- Status tab: StopForumSpam report counts. Sign-ups details: "reported to StopForumSpam".
+
+### Changed
+- The README is marked **Beta**, with screenshots and early results.
+
 ## [0.9.1] - 2026-12-14
 
 ### Added

@@ -8,6 +8,7 @@ module ::DiscourseVetter
     # needed. The email address is only ever sent as an MD5 hash. Fails open.
     class StopForumSpam
       API_URL = "https://api.stopforumspam.org/api"
+      ADD_URL = "https://www.stopforumspam.com/add"
       TIMEOUT = 5
 
       def self.enabled?
@@ -16,6 +17,43 @@ module ::DiscourseVetter
             SiteSetting.vetter_stopforumspam_check_email ||
               SiteSetting.vetter_stopforumspam_check_ip
           )
+      end
+
+      def self.reporting_enabled?
+        SiteSetting.vetter_report_stopforumspam && SiteSetting.vetter_stopforumspam_api_key.present?
+      end
+
+      # Submits a confirmed spammer. StopForumSpam requires username, email
+      # and IP together. Returns true on success (HTTP 200); fails closed.
+      def report(username:, email:, ip:, evidence:)
+        response =
+          Excon.post(
+            ADD_URL,
+            body:
+              URI.encode_www_form(
+                username: username,
+                email: email,
+                ip_addr: ip,
+                evidence: evidence.to_s,
+                api_key: SiteSetting.vetter_stopforumspam_api_key,
+              ),
+            headers: {
+              "Content-Type" => "application/x-www-form-urlencoded",
+            },
+            connect_timeout: TIMEOUT,
+            read_timeout: TIMEOUT,
+            write_timeout: TIMEOUT,
+          )
+        return true if response.status == 200
+
+        reason = response.body.to_s[%r{<p>(.*?)</p>}m, 1]&.strip
+        Rails.logger.warn(
+          "[discourse-vetter] StopForumSpam report returned HTTP #{response.status}#{reason ? ": #{reason}" : ""}",
+        )
+        false
+      rescue StandardError => e
+        Rails.logger.warn("[discourse-vetter] StopForumSpam report failed: #{e.class}: #{e.message}")
+        false
       end
 
       # Returns an array of Matches (possibly empty).

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # name: discourse-vetter
-# about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.9.1
+# about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and reports confirmed spammers to AbuseIPDB and StopForumSpam.
+# version: 0.10.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -84,8 +84,9 @@ after_initialize do
 
   # "Delete spammer" (and manual IP blocks) create a blocked screened IP. Report it.
   add_model_callback(:screened_ip_address, :after_create_commit) do
-    next unless SiteSetting.vetter_enabled && SiteSetting.vetter_report_blocked_ips
-    next if SiteSetting.vetter_abuseipdb_api_key.blank?
+    next unless SiteSetting.vetter_enabled
+    next unless Jobs::VetterReportIp.abuseipdb_enabled? ||
+      ::DiscourseVetter::Sources::StopForumSpam.reporting_enabled?
     next unless action_type == ScreenedIpAddress.actions[:block]
 
     # ip_address is an IPAddr; ranges (e.g. /24) are never reported, only single addresses.
@@ -95,6 +96,24 @@ after_initialize do
 
     # A short delay so the moderator's reject reason has been saved first.
     Jobs.enqueue_in(30.seconds, :vetter_report_ip, ip: addr.to_s)
+  end
+
+  # StopForumSpam reports need the username and email of the deleted account.
+  # Hold them briefly (in Redis, 15 minutes) so the report job can send them
+  # if staff block the IP as part of the deletion. Nothing is stored otherwise.
+  # prepend: runs before Rails deletes the account's email records.
+  add_model_callback(:user, :before_destroy, prepend: true) do
+    next unless SiteSetting.vetter_enabled
+    next unless ::DiscourseVetter::Sources::StopForumSpam.reporting_enabled?
+    next if staff? || bot? || staged?
+
+    ips = [ip_address, registration_ip_address].compact.map(&:to_s).uniq
+    next if ips.empty? || email.blank?
+
+    data = { username: username, email: email, ips: ips }.to_json
+    ips.each { |ip| Discourse.redis.setex(Jobs::VetterReportIp.pending_key(ip), 15.minutes.to_i, data) }
+  rescue StandardError => e
+    Rails.logger.warn("[discourse-vetter] could not hold StopForumSpam details: #{e.class}: #{e.message}")
   end
 
   # Presets: choosing one fills in its settings; editing one of them by hand

@@ -423,6 +423,13 @@ export default class VetterStatus extends Component {
             <p class="vetter-muted">{{i18n
                 "admin.vetter.status_page.reports_help"
               }}</p>
+            {{#if this.status.reports.stopforumspam.enabled}}
+              <p>{{i18n
+                  "admin.vetter.status_page.sfs_reports"
+                  week=this.status.reports.stopforumspam.last_7_days
+                  total=this.status.reports.stopforumspam.total
+                }}</p>
+            {{/if}}
             <p class="vetter-blocked">
               {{i18n
                 "admin.vetter.status_page.blocked_ips"

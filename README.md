@@ -2,7 +2,7 @@
 
 > **Beta.** discourse-vetter runs in production on [LinuxCommunity.io](https://linuxcommunity.io) and is still being refined. Feedback and bug reports are very welcome; see [Support](#support).
 
-A Discourse plugin that vets every new sign-up against several spam and abuse sources, and can report spammer IPs back to AbuseIPDB.
+A Discourse plugin that vets every new sign-up against several spam and abuse sources, and reports confirmed spammers back to AbuseIPDB and StopForumSpam, so other communities are protected too.
 
 ![Sign-ups tab: every checked sign-up, one line each, with result, network, AbuseIPDB score and reason](docs/screenshots/sign-ups.png)
 
@@ -155,6 +155,15 @@ Optionally (`vetter report include reject reason`, off by default) the reason a 
 
 No usernames, email addresses or post content are sent.
 
+### Reporting to StopForumSpam
+
+Optionally (`vetter report stopforumspam`, off by default) confirmed spammers are also reported to [StopForumSpam](https://www.stopforumspam.com), the database other forums check at sign-up. Each report adds to the spammer's record there, so the next forum they try is warned.
+
+- **Only confirmed spammers:** a report is sent only when staff delete an account **and** block its IP (Delete spammer, or Reject → Delete and block in the review queue). Never automatically, never for a plain delete.
+- **StopForumSpam requires the username, email address and IP** together, and its database is public. Mention this in your privacy policy before turning it on.
+- The plugin doesn't store the email: when staff delete the account it holds the username, email and IP in Redis for up to 15 minutes, just long enough to send the report, and sends it once even if two IPs are blocked. Staff logs record only the IP and username.
+- Needs a free StopForumSpam account and API key (`vetter stopforumspam api key`). Checks don't need a key; only reporting does.
+
 ## Blocklists
 
 On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
@@ -204,6 +213,8 @@ On CrowdSec's free plan an integration may be downloaded **once every 24 hours**
 | Reporting | `vetter_report_comment` | Forum spam account, blocked by staff. | Comment sent with reports |
 | Reporting | `vetter_report_include_findings` | on | Add the plugin's IP findings to reports |
 | Reporting | `vetter_report_include_reject_reason` | off | Add the moderator's reject reason (cleaned) to reports |
+| Reporting | `vetter_report_stopforumspam` | off | Report deleted-and-blocked spammers to StopForumSpam (username, email, IP) |
+| Reporting | `vetter_stopforumspam_api_key` | | Your StopForumSpam API key (stored as a secret), needed only for reporting |
 
 ## API limits
 
@@ -211,7 +222,7 @@ Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified web
 
 ## Privacy
 
-This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. Check results (the sign-up IP, username, AbuseIPDB score and which sources matched) are also stored locally: in the plugin's own table for 180 days, in Discourse's staff action logs for flagged sign-ups, and in the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
+This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. If StopForumSpam reporting is on, it sends the **username, email address and IP** of accounts that staff delete and block to StopForumSpam, whose database is public. Check results (the sign-up IP, username, AbuseIPDB score and which sources matched) are also stored locally: in the plugin's own table for 180 days, in Discourse's staff action logs for flagged sign-ups, and in the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
 
 ## Development
 

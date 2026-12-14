@@ -355,7 +355,7 @@ rowClicks = modifier((element) => {
     if (s.blocked) {
       text += ` · ${t("blocked")}`;
     }
-    if (s.reported) {
+    if (s.reported || s.sfs_reported) {
       text += ` · ${t("reported")} ✓`;
     }
     return { text, cls };
@@ -381,6 +381,9 @@ rowClicks = modifier((element) => {
     }
     if (s.reported) {
       parts.push(t("reported"));
+    }
+    if (s.sfs_reported) {
+      parts.push(t("sfs_reported"));
     }
     return parts.filter(Boolean).join(" · ");
   }

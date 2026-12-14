@@ -141,6 +141,7 @@ module ::DiscourseVetter
           .map(&:to_s)
           .to_set
       reported = reported_ips
+      sfs_reported = reported_ips("vetter_sfs_report")
 
       by_check =
         rows.to_h do |c|
@@ -155,6 +156,7 @@ module ::DiscourseVetter
               deleted: c.user_id.present? && !existing.include?(c.user_id),
               blocked: ip.present? && blocked.include?(ip),
               reported: ip.present? && reported.include?(ip),
+              sfs_reported: ip.present? && sfs_reported.include?(ip),
             },
           ]
         end
@@ -168,15 +170,12 @@ module ::DiscourseVetter
       { current: current, choices: Presets::VALUES }
     end
 
-    def report_logs
-      UserHistory.where(
-        action: UserHistory.actions[:custom_staff],
-        custom_type: "vetter_report",
-      )
+    def report_logs(type = "vetter_report")
+      UserHistory.where(action: UserHistory.actions[:custom_staff], custom_type: type)
     end
 
-    def reported_ips
-      report_logs
+    def reported_ips(type = "vetter_report")
+      report_logs(type)
         .where("created_at > ?", Check::RETENTION.ago)
         .pluck(:details)
         .filter_map { |d| d.to_s[/^ip: (\S+)/, 1] }
@@ -195,6 +194,11 @@ module ::DiscourseVetter
             .limit(10)
             .pluck(:created_at, :details)
             .map { |at, d| { at: at, ip: d.to_s[/^ip: (\S+)/, 1] } },
+        stopforumspam: {
+          enabled: Sources::StopForumSpam.reporting_enabled?,
+          last_7_days: report_logs("vetter_sfs_report").where("created_at > ?", 7.days.ago).count,
+          total: report_logs("vetter_sfs_report").count,
+        },
       }
     end
 

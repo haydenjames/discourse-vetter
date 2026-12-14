@@ -75,6 +75,7 @@ en:
           deleted_by: "review item deleted by %{username}"
           blocked: "IP blocked"
           reported: "reported to AbuseIPDB"
+          sfs_reported: "reported to StopForumSpam"
         signups_page:
           intro: "Every sign-up the plugin has checked, newest first. Rows are kept for 180 days, even after the account is deleted."
           filter_all: "All"
@@ -165,7 +166,7 @@ en:
           last_error: "Last error"
           never: "Not yet"
           earlier: "Before the last upgrade"
-          reports: "Reports to AbuseIPDB"
+          reports: "Reports"
           today: "today"
           total: "total"
           blocked_ips:
@@ -173,7 +174,8 @@ en:
             other: "%{count} IPs are blocked in Discourse (Admin → Logs → Screened IPs). A blocked IP is removed after %{days} days without a new attempt from it, and %{roll_up} or more blocked IPs in the same /24 range are merged into one range block."
           view_blocked_ips: "View blocked IPs"
           change_expiry: "Change the %{days}-day expiry"
-          reports_help: "Sent when staff block an IP, for example with Delete spammer or Reject → Delete and block. Most recent first."
+          sfs_reports: "StopForumSpam: %{week} reported in the last 7 days, %{total} in total."
+          reports_help: "AbuseIPDB reports, sent when staff block an IP, for example with Delete spammer or Reject → Delete and block. Most recent first."
           test: "Test an IP or email"
           test_description: "Runs the same checks as a sign-up. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota."
           test_ip: "IP address"

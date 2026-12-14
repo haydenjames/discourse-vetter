@@ -29,6 +29,8 @@ en:
     vetter_report_categories: "AbuseIPDB category numbers for reports. Defaults: 10 (Web Spam) and 12 (Blog Spam). See abuseipdb.com/categories."
     vetter_report_comment: "Short note sent with each report. Never include usernames, email addresses or other personal information."
     vetter_report_include_findings: "Add what the plugin found at sign-up to the report, e.g. 'Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%.' Only findings about the IP are sent, never the email address."
+    vetter_report_stopforumspam: "Report confirmed spammers to StopForumSpam when staff delete them and block their IP (Delete spammer, or Reject → Delete and block). StopForumSpam requires the account's <b>username, email address and IP</b>, and its database is public: mention this in your privacy policy. Never sent automatically or for plain deletions. Needs your StopForumSpam API key below."
+    vetter_stopforumspam_api_key: "Your StopForumSpam API key, from stopforumspam.com after signing up (needed only for reporting; checks don't need a key)."
     vetter_report_include_reject_reason: "Add the reason a moderator typed when rejecting the account in the review queue (Reject → Delete and block). Reports are public on AbuseIPDB: email addresses, links and @usernames are removed automatically, but write reasons with that in mind."
 
   discourse_vetter:

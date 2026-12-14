@@ -10,12 +10,29 @@ module ::Jobs
     MAX_NOTE = 300
 
     def execute(args)
-      return unless SiteSetting.vetter_enabled && SiteSetting.vetter_report_blocked_ips
-      return if SiteSetting.vetter_abuseipdb_api_key.blank?
+      return unless SiteSetting.vetter_enabled
 
       ip = args[:ip].to_s
       return unless ::DiscourseVetter::IpFilter.checkable?(ip)
 
+      report_abuseipdb(ip) if self.class.abuseipdb_enabled?
+      report_stopforumspam(ip) if ::DiscourseVetter::Sources::StopForumSpam.reporting_enabled?
+    end
+
+    def self.abuseipdb_enabled?
+      SiteSetting.vetter_report_blocked_ips && SiteSetting.vetter_abuseipdb_api_key.present?
+    end
+
+    # Key under which a deleted account's details wait for the StopForumSpam
+    # report (see the User before_destroy hook in plugin.rb). Kept in Redis
+    # for a few minutes only; never written to the database or logs.
+    def self.pending_key(ip)
+      "discourse-vetter:sfs-pending:#{ip}"
+    end
+
+    private
+
+    def report_abuseipdb(ip)
       categories =
         SiteSetting
           .vetter_report_categories
@@ -38,6 +55,35 @@ module ::Jobs
         )
       end
     end
+
+    # Only for accounts staff deleted with their IP blocked (Delete spammer,
+    # Reject → Delete and block): StopForumSpam needs the username and email,
+    # which are only known for those. Sent once per account.
+    def report_stopforumspam(ip)
+      raw = Discourse.redis.get(self.class.pending_key(ip))
+      return if raw.blank?
+
+      pending = JSON.parse(raw)
+      Array(pending["ips"]).each { |each_ip| Discourse.redis.del(self.class.pending_key(each_ip)) }
+      return if pending["username"].blank? || pending["email"].blank?
+
+      reported =
+        ::DiscourseVetter::Sources::StopForumSpam.new.report(
+          username: pending["username"],
+          email: pending["email"],
+          ip: ip,
+          evidence: self.class.comment_for(ip),
+        )
+
+      if reported
+        StaffActionLogger.new(Discourse.system_user).log_custom(
+          "vetter_sfs_report",
+          { ip: ip, username: pending["username"] },
+        )
+      end
+    end
+
+    public
 
     def self.comment_for(ip)
       parts = [SiteSetting.vetter_report_comment.to_s.strip]
