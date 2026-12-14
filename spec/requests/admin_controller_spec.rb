@@ -153,6 +153,34 @@ RSpec.describe DiscourseVetter::AdminController do
     end
   end
 
+  describe "#preset" do
+    it "is admin only" do
+      sign_in(moderator)
+      put "/admin/plugins/discourse-vetter/api/preset.json", params: { preset: "aggressive" }
+      expect(response.status).to eq(404)
+      expect(SiteSetting.vetter_preset).to eq("standard")
+    end
+
+    it "applies a preset and returns the new values" do
+      sign_in(admin)
+      put "/admin/plugins/discourse-vetter/api/preset.json", params: { preset: "aggressive" }
+      expect(response.status).to eq(200)
+      json = response.parsed_body
+      expect(json["preset"]).to eq("aggressive")
+      expect(json["presets"]["current"]["vetter_abuseipdb_review_score"]).to eq(2)
+      expect(SiteSetting.vetter_stopforumspam_silence_confidence).to eq(40)
+      expect(UserHistory.where(subject: "vetter_preset").count).to eq(1)
+    end
+
+    it "refuses custom and unknown names" do
+      sign_in(admin)
+      put "/admin/plugins/discourse-vetter/api/preset.json", params: { preset: "custom" }
+      expect(response.status).to eq(400)
+      put "/admin/plugins/discourse-vetter/api/preset.json", params: { preset: "nope" }
+      expect(response.status).to eq(400)
+    end
+  end
+
   describe "#test" do
     before { sign_in(admin) }
 

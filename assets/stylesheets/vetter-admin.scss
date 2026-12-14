@@ -543,3 +543,60 @@
 .vetter-open-in-vetter {
   margin-top: 0.75em;
 }
+
+// Status tab: preset picker.
+.vetter-status-page {
+  .vetter-preset-buttons {
+    display: flex;
+    gap: 0.3em;
+    align-items: center;
+    flex-wrap: wrap;
+
+    .vetter-ok {
+      margin-left: 0.5em;
+    }
+  }
+
+  .vetter-preset-table {
+    width: auto;
+    border-collapse: collapse;
+    margin: 0.75em 0 0.5em;
+    font-size: var(--font-down-1);
+
+    th {
+      text-align: left;
+      font-weight: normal;
+      color: var(--primary-medium);
+      border-bottom: 1px solid var(--primary-low);
+    }
+
+    // Same padding on every cell so highlighted and plain values line up.
+    th,
+    td {
+      padding: 0.25em 1.25em 0.25em 0.5em;
+    }
+
+    th:first-child,
+    td:first-child {
+      padding-left: 0;
+    }
+
+    td {
+      border-bottom: 1px solid var(--primary-very-low);
+      white-space: nowrap;
+
+      &.--changed {
+        background: var(--highlight-low);
+        font-weight: 600;
+      }
+    }
+  }
+
+  .vetter-preset-actions {
+    display: flex;
+    gap: 0.5em;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 0.5em;
+  }
+}

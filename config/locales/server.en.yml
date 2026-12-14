@@ -1,7 +1,7 @@
 en:
   site_settings:
     vetter_enabled: "Vet every new sign-up in the background. Registration is never slowed down."
-    vetter_preset: "Ready-made thresholds. <b>standard</b>: AbuseIPDB review at 20 / silence at 80, StopForumSpam review at 30 / silence at 80, data center sign-ups not flagged. <b>aggressive</b>: AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups sent to review, invited users vetted too. Choosing one fills in those settings (reload the page to see them); changing any of them by hand switches this to <b>custom</b>."
+    vetter_preset: "Ready-made thresholds. <b>standard</b>: AbuseIPDB review at 20 / silence at 80, StopForumSpam review at 30 / silence at 80, data center sign-ups not flagged. <b>aggressive</b>: AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups sent to review, invited users vetted too. Choosing one fills in those settings. <b>After saving, reload the page to see the new values</b> (or use the preset picker on the Status tab, which shows them right away). Changing any of them by hand switches this to <b>custom</b>."
     vetter_dry_run: "Test mode: record what would happen to each flagged sign-up in Admin → Logs → Staff Actions, but don't review or silence anyone. Leave this on for a week or two, then turn it off."
     vetter_skip_invited_users: "Don't vet people who join through an invite from a member."
     vetter_ip_allowlist: "IP addresses or ranges (for example 203.0.113.0/24) that are never checked or reported, such as your own office or VPN."

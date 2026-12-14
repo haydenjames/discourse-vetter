@@ -20,7 +20,7 @@ Each source can be switched on or off. The staff log and review note say exactly
 ## What it does
 
 - **Vets every new sign-up** in a background job, so registration is never slowed down.
-- **Presets:** `vetter preset` on the Settings tab sets all thresholds at once. **Standard** (default) is AbuseIPDB 20 / 80 and StopForumSpam 30 / 80. **Aggressive** is AbuseIPDB 2 / 40 and StopForumSpam 5 / 40, sends data center sign-ups to review and vets invited users too. Changing any threshold by hand switches the preset to **Custom**.
+- **Presets:** `vetter preset` on the Settings tab sets all thresholds at once. **Standard** (default) is AbuseIPDB 20 / 80 and StopForumSpam 30 / 80. **Aggressive** is AbuseIPDB 2 / 40 and StopForumSpam 5 / 40, sends data center sign-ups to review and vets invited users too. Changing any threshold by hand switches the preset to **Custom**. The Status tab also has a preset picker that shows what would change before you apply it.
 - **Two tiers**, so borderline sign-ups get a look and high-risk ones are stopped:
 
   | Tier | AbuseIPDB score | StopForumSpam confidence | What happens |

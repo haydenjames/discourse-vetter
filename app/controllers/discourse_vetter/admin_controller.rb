@@ -64,6 +64,7 @@ module ::DiscourseVetter
                enabled: SiteSetting.vetter_enabled,
                dry_run: SiteSetting.vetter_dry_run,
                preset: SiteSetting.vetter_preset,
+               presets: presets_summary,
                last_7_days: {
                  checked: Check.where("created_at > ?", since).count,
                  review: Check.where("created_at > ?", since).where(tier: "review").count,
@@ -161,6 +162,12 @@ module ::DiscourseVetter
       { existing: existing, by_check: by_check }
     end
 
+    # Current values of the preset settings, and what each preset would set.
+    def presets_summary
+      current = Presets::SETTINGS.to_h { |name| [name, SiteSetting.public_send(name)] }
+      { current: current, choices: Presets::VALUES }
+    end
+
     def report_logs
       UserHistory.where(
         action: UserHistory.actions[:custom_staff],
@@ -201,6 +208,22 @@ module ::DiscourseVetter
     end
 
     public
+
+    # PUT /admin/plugins/discourse-vetter/api/preset.json  preset=aggressive
+    # Same as changing vetter_preset on the Settings tab.
+    def preset
+      name = params.require(:preset).to_s
+      raise Discourse::InvalidParameters.new(:preset) unless Presets::VALUES.key?(name)
+
+      previous = SiteSetting.vetter_preset
+      SiteSetting.vetter_preset = name
+      StaffActionLogger.new(current_user).log_site_setting_change(
+        "vetter_preset",
+        previous,
+        name,
+      )
+      render json: { preset: SiteSetting.vetter_preset, presets: presets_summary }
+    end
 
     # POST /admin/plugins/discourse-vetter/api/test.json  ip=... email=...
     # Runs the same checks as a sign-up, without recording or acting on anything.

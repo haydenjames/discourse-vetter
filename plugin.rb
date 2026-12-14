@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.9.0
+# version: 0.9.1
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -56,6 +56,7 @@ after_initialize do
       get "/checks" => "discourse_vetter/admin#checks"
       get "/status" => "discourse_vetter/admin#status"
       post "/test" => "discourse_vetter/admin#test"
+      put "/preset" => "discourse_vetter/admin#preset"
     end
   end
 

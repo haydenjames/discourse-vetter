@@ -2,6 +2,14 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.9.1] - 2026-12-14
+
+### Added
+- **Preset picker on the Status tab:** choose Standard or Aggressive, see exactly which values would change (highlighted) before applying, then apply without reloading the page. The `vetter preset` dropdown on the Settings tab still works too.
+
+### Changed
+- The `vetter preset` setting description now says clearly to reload the page after saving.
+
 ## [0.9.0] - 2026-12-14
 
 ### Added

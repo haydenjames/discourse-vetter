@@ -1,6 +1,7 @@
 import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { Input } from "@ember/component";
+import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import AdminConfigAreaCard from "discourse/admin/components/admin-config-area-card";
@@ -31,6 +32,9 @@ export default class VetterStatus extends Component {
   @tracked testEmail = "";
   @tracked testing = false;
   @tracked testResult = null;
+  @tracked pickedPreset = null;
+  @tracked applyingPreset = false;
+  @tracked presetApplied = false;
 
   constructor() {
     super(...arguments);
@@ -64,6 +68,115 @@ export default class VetterStatus extends Component {
     return getURL(
       "/admin/site_settings/category/all_results?filter=max_age_unmatched_ips"
     );
+  }
+
+  // Preset picker: the rows shown in the comparison table.
+  get presetRows() {
+    const presets = this.status?.presets;
+    if (!presets) {
+      return [];
+    }
+    const now = presets.current;
+    const next = this.pickedPreset ? presets.choices[this.pickedPreset] : null;
+    const fmtPair = (v, a, b) => `${v[a]} / ${v[b]}`;
+    const yesNo = (value) =>
+      i18n(`admin.vetter.status_page.${value ? "yes" : "no"}`);
+    const rows = [
+      [
+        "abuseipdb",
+        (v) =>
+          fmtPair(
+            v,
+            "vetter_abuseipdb_review_score",
+            "vetter_abuseipdb_silence_score"
+          ),
+      ],
+      [
+        "stopforumspam",
+        (v) =>
+          fmtPair(
+            v,
+            "vetter_stopforumspam_review_confidence",
+            "vetter_stopforumspam_silence_confidence"
+          ),
+      ],
+      ["datacenter", (v) => yesNo(v.vetter_review_datacenter_ips)],
+      ["history", (v) => yesNo(v.vetter_review_deleted_ips)],
+      ["invited", (v) => yesNo(!v.vetter_skip_invited_users)],
+    ];
+    return rows.map(([key, fmt]) => {
+      const nowText = fmt(now);
+      const nextText = next ? fmt(next) : null;
+      return {
+        label: i18n(`admin.vetter.status_page.preset_row_${key}`),
+        now: nowText,
+        next: nextText,
+        changed: next && nextText !== nowText,
+      };
+    });
+  }
+
+  get presetButtons() {
+    const current = this.status?.preset;
+    const shown = this.pickedPreset || current;
+    return ["standard", "aggressive", "custom"].map((id) => ({
+      id,
+      label: i18n(`admin.vetter.status_page.preset_name_${id}`),
+      active: shown === id,
+      disabled: id === "custom",
+    }));
+  }
+
+  get nowHeading() {
+    return i18n("admin.vetter.status_page.preset_now", {
+      preset: i18n(
+        `admin.vetter.status_page.preset_name_${this.status?.preset}`
+      ),
+    });
+  }
+
+  get pickedHeading() {
+    return this.pickedPreset
+      ? i18n(`admin.vetter.status_page.preset_name_${this.pickedPreset}`)
+      : null;
+  }
+
+  get applyLabel() {
+    return i18n("admin.vetter.status_page.preset_apply", {
+      preset: this.pickedHeading,
+    });
+  }
+
+  @action
+  pickPreset(id) {
+    this.presetApplied = false;
+    this.pickedPreset = id === this.status?.preset ? null : id;
+  }
+
+  @action
+  cancelPreset() {
+    this.pickedPreset = null;
+  }
+
+  @action
+  async applyPreset() {
+    if (!this.pickedPreset) {
+      return;
+    }
+    this.applyingPreset = true;
+    try {
+      const result = await ajax("/admin/plugins/discourse-vetter/api/preset.json", {
+        type: "PUT",
+        data: { preset: this.pickedPreset },
+      });
+      this.status = { ...this.status, ...result };
+      this.pickedPreset = null;
+      this.presetApplied = true;
+    } catch (e) {
+      popupAjaxError(e);
+    } finally {
+      this.applyingPreset = false;
+    }
   }
 
   get presetLabel() {
@@ -139,7 +252,66 @@ export default class VetterStatus extends Component {
               <dt>{{i18n "admin.vetter.status_page.mode"}}</dt>
               <dd>{{this.modeLabel}}</dd>
               <dt>{{i18n "admin.vetter.status_page.preset"}}</dt>
-              <dd>{{this.presetLabel}}</dd>
+              <dd>
+                <div class="vetter-preset-buttons">
+                  {{#each this.presetButtons as |b|}}
+                    <DButton
+                      @translatedLabel={{b.label}}
+                      @action={{fn this.pickPreset b.id}}
+                      @disabled={{b.disabled}}
+                      class={{if b.active "btn-primary" "btn-default"}}
+                    />
+                  {{/each}}
+                  {{#if this.presetApplied}}
+                    <span class="vetter-ok">✓
+                      {{i18n "admin.vetter.status_page.preset_applied"}}</span>
+                  {{/if}}
+                </div>
+                <table class="vetter-preset-table">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>{{this.nowHeading}}</th>
+                      {{#if this.pickedPreset}}
+                        <th>{{this.pickedHeading}}</th>
+                      {{/if}}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{#each this.presetRows as |r|}}
+                      <tr>
+                        <td>{{r.label}}</td>
+                        <td>{{r.now}}</td>
+                        {{#if this.pickedPreset}}
+                          <td class={{if r.changed "--changed"}}>{{r.next}}</td>
+                        {{/if}}
+                      </tr>
+                    {{/each}}
+                  </tbody>
+                </table>
+                {{#if this.pickedPreset}}
+                  <div class="vetter-preset-actions">
+                    <DButton
+                      @translatedLabel={{this.applyLabel}}
+                      @action={{this.applyPreset}}
+                      @disabled={{this.applyingPreset}}
+                      class="btn-primary"
+                    />
+                    <DButton
+                      @label="admin.vetter.status_page.preset_cancel"
+                      @action={{this.cancelPreset}}
+                      class="btn-default"
+                    />
+                    <span class="vetter-muted">{{i18n
+                        "admin.vetter.status_page.preset_hint"
+                      }}</span>
+                  </div>
+                {{else}}
+                  <div class="vetter-muted">{{i18n
+                      "admin.vetter.status_page.preset_custom_hint"
+                    }}</div>
+                {{/if}}
+              </dd>
               <dt>{{i18n "admin.vetter.status_page.last_7_days"}}</dt>
               <dd>{{i18n
                   "admin.vetter.status_page.counts"
