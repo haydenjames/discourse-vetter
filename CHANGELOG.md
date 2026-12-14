@@ -10,6 +10,7 @@ All notable changes to discourse-vetter. Versions follow [Semantic Versioning](h
 
 ### Changed
 - The README is marked **Beta**, with screenshots and early results.
+- README: privacy policy text you can copy, and a "local-only mode" (which settings to turn off so no member data is sent to other services).
 
 ## [0.9.1] - 2026-12-14
 

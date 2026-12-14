@@ -224,6 +224,48 @@ Free AbuseIPDB accounts get 1,000 checks and 1,000 reports per day; verified web
 
 This plugin sends the IP address of each new sign-up to AbuseIPDB and StopForumSpam (if enabled), and an MD5 hash of the email address to StopForumSpam (if enabled). If reporting is on, it also sends the IP addresses of blocked accounts to AbuseIPDB. If StopForumSpam reporting is on, it sends the **username, email address and IP** of accounts that staff delete and block to StopForumSpam, whose database is public. Check results (the sign-up IP, username, AbuseIPDB score and which sources matched) are also stored locally: in the plugin's own table for 180 days, in Discourse's staff action logs for flagged sign-ups, and in the user's custom fields. Mention these services in your privacy policy as services you use for spam prevention.
 
+### Privacy policy text you can copy
+
+A starting point for your privacy policy. Delete the lines for services you don't use, and check it fits your policy and local law (this is not legal advice).
+
+> **Spam and abuse prevention**
+>
+> To protect our community from spam and abuse, we check new accounts against third-party abuse databases when you sign up:
+>
+> - **AbuseIPDB** (abuseipdb.com): we send the IP address you signed up from, to check its abuse history.
+> - **StopForumSpam** (stopforumspam.com): we send the IP address you signed up from and a one-way hash (MD5) of your email address. Your email address itself is not sent.
+>
+> We keep the results of these checks with your account for up to 180 days. Accounts that look risky may be held for review by our moderators.
+>
+> If our staff confirm that an account is used for spam and remove it, we may report it to these services to help protect other websites:
+>
+> - to **AbuseIPDB**: the IP address used by the account;
+> - to **StopForumSpam**: the account's username, email address and IP address. StopForumSpam's database is public.
+>
+> We do this based on our legitimate interest in keeping the community and other websites safe from spam and abuse. These services handle the data under their own privacy policies, available on their websites.
+
+Which lines you need depends on your settings:
+
+| You use | Keep these lines |
+|---|---|
+| An AbuseIPDB API key (checks, including the data center check) | AbuseIPDB check |
+| `vetter stopforumspam enabled` | StopForumSpam check |
+| `vetter report blocked ips` | Report to AbuseIPDB |
+| `vetter report stopforumspam` | Report to StopForumSpam |
+
+### Local-only mode: no third parties, no policy change
+
+To use Vetter without sending any member data to other services, use these settings:
+
+| Setting | Value | Why |
+|---|---|---|
+| `vetter abuseipdb api key` | empty | No IP checks with AbuseIPDB (this also turns off the data center check) |
+| `vetter stopforumspam enabled` | off | No IP or email-hash checks with StopForumSpam |
+| `vetter report blocked ips` | off | No reports to AbuseIPDB |
+| `vetter report stopforumspam` | off | No reports to StopForumSpam |
+
+What still works: **IP lists** (Spamhaus DROP, CrowdSec and others are downloaded to your server and checked there; nothing about your members is sent out), the **IP history** check, the review queue, silencing and the Sign-ups tab. The plugin still keeps its check results on your own server for 180 days, as Discourse does with IP addresses in general.
+
 ## Development
 
 Run the tests from a [Discourse development environment](https://meta.discourse.org/t/install-discourse-for-development-using-docker/102009):
