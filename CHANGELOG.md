@@ -7,7 +7,13 @@ All notable changes to discourse-vetter. Versions follow [Semantic Versioning](h
 ### Added
 - **Presets** (`vetter_preset`): **standard** (default: AbuseIPDB 20 / 80, StopForumSpam 30 / 80), **aggressive** (AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups sent to review, invited users vetted) and **custom**. Choosing a preset fills in the thresholds; changing any of them by hand switches to custom. The Status tab shows the current preset.
 
+- **Review queue:** flagged sign-ups get a note from the system user with the exact reasons (e.g. "Vetter: AbuseIPDB 21% from 5 reports (Web Spam, Brute-Force) · Network: Fixed Line ISP · Verizon Business · US"), so moderators can decide without leaving the review item.
+- **Open in Vetter** button under the note box on review items Vetter flagged. Admins only; it opens that user's row on the Sign-ups tab with details open.
+- Status tab: how many IPs Discourse has blocked, when unused blocks expire (Discourse's `max age unmatched ips`) and the /24 roll-up, with links.
+- The Sign-ups tab accepts `?filter=` and `?user=` in its address.
+
 ### Changed
+- The review reason no longer points to the admin page in plain text; the exact reasons are in the note.
 - New default thresholds (the standard preset): AbuseIPDB 20 / 80 (was 10 / 75), StopForumSpam 30 / 80 (was 25 / 75).
 
 ### Upgrading from 0.8.0

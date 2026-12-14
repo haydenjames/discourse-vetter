@@ -6,6 +6,7 @@ import { action } from "@ember/object";
 import AdminConfigAreaCard from "discourse/admin/components/admin-config-area-card";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
+import getURL from "discourse/lib/get-url";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import dFormatDate from "discourse/ui-kit/helpers/d-format-date";
@@ -53,6 +54,16 @@ export default class VetterStatus extends Component {
     return this.status.dry_run
       ? i18n("admin.vetter.status_page.mode_dry_run")
       : i18n("admin.vetter.status_page.mode_live");
+  }
+
+  get blockedIpsUrl() {
+    return getURL("/admin/logs/screened_ip_addresses");
+  }
+
+  get expirySettingUrl() {
+    return getURL(
+      "/admin/site_settings/category/all_results?filter=max_age_unmatched_ips"
+    );
   }
 
   get presetLabel() {
@@ -240,6 +251,22 @@ export default class VetterStatus extends Component {
             <p class="vetter-muted">{{i18n
                 "admin.vetter.status_page.reports_help"
               }}</p>
+            <p class="vetter-blocked">
+              {{i18n
+                "admin.vetter.status_page.blocked_ips"
+                count=this.status.blocked_ips.count
+                days=this.status.blocked_ips.expire_days
+                roll_up=this.status.blocked_ips.roll_up
+              }}
+              <a href={{this.blockedIpsUrl}}>{{i18n
+                  "admin.vetter.status_page.view_blocked_ips"
+                }}</a>
+              ·
+              <a href={{this.expirySettingUrl}}>{{i18n
+                  "admin.vetter.status_page.change_expiry"
+                  days=this.status.blocked_ips.expire_days
+                }}</a>
+            </p>
             {{#if this.recentReports.length}}
               <ul class="vetter-recent">
                 {{#each this.recentReports as |r|}}

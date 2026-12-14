@@ -14,12 +14,15 @@ module ::DiscourseVetter
       offset = params[:offset].to_i.clamp(0, 100_000)
 
       scope = scope_for(filter)
+      username = params[:username].to_s.strip.presence
+      scope = scope.where("LOWER(username) = ?", username.downcase) if username
       total = scope.count
       rows = scope.order(created_at: :desc, id: :desc).offset(offset).limit(PAGE_SIZE).to_a
       states = states_for(rows)
 
       render json: {
                filter: filter,
+               username: username,
                total: total,
                offset: offset,
                page_size: PAGE_SIZE,
@@ -74,6 +77,11 @@ module ::DiscourseVetter
                  enabled: Sources::StopForumSpam.enabled?,
                },
                reports: reports_summary,
+               blocked_ips: {
+                 count: ScreenedIpAddress.where(action_type: ScreenedIpAddress.actions[:block]).count,
+                 expire_days: SiteSetting.max_age_unmatched_ips,
+                 roll_up: SiteSetting.min_ban_entries_for_roll_up,
+               },
                blocklists: {
                  enabled: SiteSetting.vetter_blocklists_enabled,
                  lists:

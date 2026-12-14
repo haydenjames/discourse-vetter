@@ -30,10 +30,10 @@ module ::Jobs
           "dry run: would #{tier == :silence ? "silence and queue for review" : "queue for review"}"
         elsif tier == :silence
           silenced = silence(user, matches.select(&:silence?))
-          queue_for_review(user, :vetter_flagged)
+          queue_for_review(user, :vetter_flagged, vetted)
           silenced ? "silenced and queued for review" : "queued for review (already silenced)"
         else
-          queue_for_review(user, :vetter_screened)
+          queue_for_review(user, :vetter_screened, vetted)
           "queued for review"
         end
 
@@ -92,6 +92,41 @@ module ::Jobs
       !!silenced
     end
 
+    NOTE_PREFIX = "Vetter:"
+
+    # The exact reasons, as a note on the review item, so moderators can
+    # decide without leaving the review queue. Added once per review item.
+    def add_note(reviewable, vetted)
+      return if vetted.matches.empty?
+      return if reviewable.reviewable_notes.where("content LIKE ?", "#{NOTE_PREFIX}%").exists?
+
+      # "AbuseIPDB 100% from 132 reports (Hacking, Web Spam) · SFS IP 17× · 79% ·
+      # Network: Data Center · Datacamp Limited · US"
+      parts = []
+      abuse = vetted.abuseipdb
+      if abuse
+        line = "AbuseIPDB #{abuse.score}% from #{abuse.total_reports} reports"
+        line += " (#{abuse.categories.join(", ")})" if abuse.categories.present?
+        parts << line
+      end
+      vetted.matches.each do |m|
+        next if m.label == "AbuseIPDB"
+        parts << "#{m.label || m.source} #{m.short}".strip
+      end
+      if abuse
+        network = [abuse.usage_type&.split("/")&.first, abuse.isp, abuse.country_code].compact_blank
+        parts << "Network: #{network.join(" · ")}" if network.any?
+      end
+
+      ReviewableNote.create!(
+        reviewable: reviewable,
+        user: Discourse.system_user,
+        content: "#{NOTE_PREFIX} #{parts.uniq.join(" · ")}".truncate(ReviewableNote::MAX_CONTENT_LENGTH),
+      )
+    rescue StandardError => e
+      Rails.logger.warn("[discourse-vetter] could not add review note: #{e.class}: #{e.message}")
+    end
+
     def log(user, ip, matches, tier, outcome)
       StaffActionLogger.new(Discourse.system_user).log_custom(
         "vetter_check",
@@ -105,7 +140,7 @@ module ::Jobs
       )
     end
 
-    def queue_for_review(user, reason)
+    def queue_for_review(user, reason, vetted = nil)
       reviewable =
         ReviewableUser.needs_review!(
           target: user,
@@ -121,6 +156,8 @@ module ::Jobs
 
       # Always explain why, even when a review item already existed
       # (for example when "must approve users" is on).
+      add_note(reviewable, vetted) if vetted
+
       already_scored = reviewable.reviewable_scores.exists?(reason: reason.to_s, status: :pending)
       return if already_scored
 

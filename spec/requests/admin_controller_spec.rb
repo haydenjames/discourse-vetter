@@ -52,6 +52,13 @@ RSpec.describe DiscourseVetter::AdminController do
       expect(json["checks"].last["user_id"]).to eq(user.id)
     end
 
+    it "can show one user's sign-ups (Open in Vetter from the review queue)" do
+      get "/admin/plugins/discourse-vetter/api/checks.json", params: { username: "GONE" }
+      json = response.parsed_body
+      expect(json["checks"].map { |c| c["username"] }).to eq(%w[gone])
+      expect(json["username"]).to eq("GONE")
+    end
+
     it "filters" do
       get "/admin/plugins/discourse-vetter/api/checks.json", params: { filter: "flagged" }
       expect(response.parsed_body["checks"].map { |c| c["username"] }).to eq(%w[gone])
@@ -115,6 +122,13 @@ RSpec.describe DiscourseVetter::AdminController do
       expect(json["abuseipdb"]["enabled"]).to eq(true)
       expect(response.body).not_to include("secret")
       expect(json["blocklists"]["lists"].map { |l| l["tier"] }).to include("review")
+    end
+
+    it "reports blocked IPs and their expiry" do
+      ScreenedIpAddress.create!(ip_address: "203.0.113.77", action_type: ScreenedIpAddress.actions[:block])
+      SiteSetting.max_age_unmatched_ips = 180
+      get "/admin/plugins/discourse-vetter/api/status.json"
+      expect(response.parsed_body["blocked_ips"]).to include("count" => 1, "expire_days" => 180)
     end
 
     it "counts reports to AbuseIPDB" do

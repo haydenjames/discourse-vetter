@@ -529,3 +529,17 @@
     }
   }
 }
+
+.vetter-signups-page .vetter-only-user {
+  margin: -0.25em 0 0.75em;
+  color: var(--primary-medium);
+
+  .btn-link {
+    padding: 0;
+  }
+}
+
+// Review queue: "Open in Vetter" on its own line under the note box.
+.vetter-open-in-vetter {
+  margin-top: 0.5em;
+}

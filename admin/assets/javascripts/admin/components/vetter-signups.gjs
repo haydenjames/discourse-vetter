@@ -171,6 +171,7 @@ export default class VetterSignups extends Component {
   @tracked expanded = new Set();
   @tracked openGroups = new Set();
   @tracked copied = null;
+  @tracked onlyUser = null;
 
   // details. Listens once on the table body; each row also has a ▸ button.
 rowClicks = modifier((element) => {
@@ -187,8 +188,19 @@ rowClicks = modifier((element) => {
     return () => element.removeEventListener("click", handler);
   });
 
-constructor() {
+  constructor() {
     super(...arguments);
+    // Links from the review queue open a filter directly, e.g. ?filter=waiting.
+    const wanted =
+      this.args.initialFilter ||
+      new URLSearchParams(window.location.search).get("filter");
+    if (FILTERS.includes(wanted)) {
+      this.filter = wanted;
+    }
+    // "Open in Vetter" from the review queue: just that user, details open.
+    this.onlyUser =
+      this.args.initialUser ||
+      new URLSearchParams(window.location.search).get("user");
     this.load();
   }
 
@@ -387,10 +399,14 @@ constructor() {
           data: {
             filter: this.filter,
             offset: append ? this.checks.length : 0,
+            username: this.onlyUser || undefined,
           },
         }
       );
       this.checks = append ? [...this.checks, ...result.checks] : result.checks;
+      if (this.onlyUser && !append) {
+        this.expanded = new Set(this.checks.map((c) => c.id));
+      }
       this.total = result.total;
       this.counts = result.counts || {};
       if (result.thresholds) {
@@ -426,6 +442,13 @@ constructor() {
   }
 
   @action
+  showEveryone() {
+    this.onlyUser = null;
+    this.expanded = new Set();
+    this.load();
+  }
+
+  @action
   openGroup(key) {
     this.openGroups = new Set([...this.openGroups, key]);
   }
@@ -455,6 +478,18 @@ constructor() {
           ><span class="vetter-count">{{f.count}}</span></DButton>
         {{/each}}
       </div>
+
+      {{#if this.onlyUser}}
+        <div class="vetter-only-user">
+          {{i18n "admin.vetter.signups_page.only_user" username=this.onlyUser}}
+          ·
+          <DButton
+            @label="admin.vetter.signups_page.show_everyone"
+            @action={{this.showEveryone}}
+            class="btn-link"
+          />
+        </div>
+      {{/if}}
 
       {{#if this.items.length}}
         <div class="vetter-table-wrap">

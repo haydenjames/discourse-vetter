@@ -213,4 +213,30 @@ RSpec.describe Jobs::VetterCheckUser do
       "ip_related" => true,
     )
   end
+
+  describe "review note" do
+    before { SiteSetting.vetter_dry_run = false }
+
+    it "adds the exact reasons as a note on the review item, once" do
+      stub_abuseipdb(40, usage: "Data Center/Web Hosting/Transit", isp: "Vultr Holdings LLC")
+      described_class.new.execute(user_id: user.id)
+      described_class.new.execute(user_id: user.id)
+
+      reviewable = ReviewableUser.find_by(target: user)
+      notes = reviewable.reviewable_notes.pluck(:content)
+      expect(notes.size).to eq(1)
+      expect(notes.first).to start_with(
+        "Vetter: AbuseIPDB 40% from 1 reports (Web Spam, Brute-Force, Web App Attack)",
+      )
+      expect(notes.first.scan("AbuseIPDB").size).to eq(1)
+      expect(notes.first).to include("Network: Data Center · Vultr Holdings LLC · US")
+    end
+
+    it "adds no note in dry run" do
+      SiteSetting.vetter_dry_run = true
+      stub_abuseipdb(40)
+      described_class.new.execute(user_id: user.id)
+      expect(ReviewableNote.count).to eq(0)
+    end
+  end
 end

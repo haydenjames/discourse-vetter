@@ -1,4 +1,7 @@
 en:
+  js:
+    vetter:
+      open_in_vetter: "Open in Vetter"
   admin_js:
     admin:
       site_settings:
@@ -119,6 +122,8 @@ en:
           hide_ips: "Hide IPs"
           empty: "No sign-ups checked yet."
           empty_filter: "No sign-ups match this filter."
+          only_user: "Showing sign-ups by %{username}"
+          show_everyone: "Show all sign-ups"
         status_page:
           overview: "Overview"
           mode: "Mode"
@@ -147,6 +152,11 @@ en:
           reports: "Reports to AbuseIPDB"
           today: "today"
           total: "total"
+          blocked_ips:
+            one: "%{count} IP is blocked in Discourse (Admin → Logs → Screened IPs). A blocked IP is removed after %{days} days without a new attempt from it, and %{roll_up} or more blocked IPs in the same /24 range are merged into one range block."
+            other: "%{count} IPs are blocked in Discourse (Admin → Logs → Screened IPs). A blocked IP is removed after %{days} days without a new attempt from it, and %{roll_up} or more blocked IPs in the same /24 range are merged into one range block."
+          view_blocked_ips: "View blocked IPs"
+          change_expiry: "Change the %{days}-day expiry"
           reports_help: "Sent when staff block an IP, for example with Delete spammer or Reject → Delete and block. Most recent first."
           test: "Test an IP or email"
           test_description: "Runs the same checks as a sign-up. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota."

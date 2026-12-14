@@ -36,5 +36,5 @@ en:
 
   reviewables:
     reasons:
-      vetter_flagged: "Silenced by discourse-vetter: AbuseIPDB, StopForumSpam or an IP list reports this sign-up as high risk. Approving lifts the silence. Details: Admin → Plugins → Vetter → Sign-ups."
-      vetter_screened: "Flagged for review by discourse-vetter: AbuseIPDB, StopForumSpam, an IP list or the forum's own history reports some risk. This user can still post. Details: Admin → Plugins → Vetter → Sign-ups."
+      vetter_flagged: "Silenced by discourse-vetter: AbuseIPDB, StopForumSpam or an IP list reports this sign-up as high risk. Approving lifts the silence. The exact reasons are in the note below."
+      vetter_screened: "Flagged for review by discourse-vetter: AbuseIPDB, StopForumSpam, an IP list or the forum's own history reports some risk. This user can still post. The exact reasons are in the note below."
