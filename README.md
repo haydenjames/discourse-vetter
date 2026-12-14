@@ -41,11 +41,12 @@ Each source can be switched on or off. The staff log and review note say exactly
 
 **Admin → Plugins → Vetter** has these tabs:
 
-- **Sign-ups**: every sign-up the plugin has checked, newest first, including clean ones. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
-  - **AbuseIPDB score** links straight to the IP's AbuseIPDB page (one click), with the number of reports and when it was last reported.
-  - **Result** shows the current state: *Waiting for review* (with a link), *Approved by …*, *Rejected*, *Deleted*, plus *blocked* and *reported ✓* once staff have blocked the IP.
-  - **Why** shows short labels per source (e.g. `SFS IP 17× · 79%`, `Hosting Vultr`, `AbuseIPDB Web Spam · Brute-Force`); **▸ details** expands the full findings, report categories and what happened.
-  - **IP** shows the network type, provider and country. The IP itself is hidden until you click **Show** (or **Show all IPs**), then has a copy button, Discourse's **IP Lookup** and a StopForumSpam link.
+- **Sign-ups**: every sign-up the plugin has checked, newest first, one line each. Rows are kept for 180 days, even after the account is deleted (for example with **Delete spammer**).
+  - **Status** pill: the result and current state in one, e.g. *● Waiting · Review →* (links to the review item), *✓ Approved by …*, *✕ Rejected · blocked · reported ✓*, *✓ Clean*.
+  - **Network & AbuseIPDB**: the network type (Data center, Fixed line, Mobile, …), the AbuseIPDB score linking straight to the IP's AbuseIPDB page, and the report count. The IP itself is hidden behind an **IP** button that opens a small pop-up with the IP, a copy button, Discourse's **IP Lookup**, the provider and the country.
+  - **Why**: the main reason as a short label (e.g. `SFS IP 17× · 79%`, `Hosting Vultr`, `AbuseIPDB Web Spam · Brute-Force`), with "+N" when there are more.
+  - Click a row (or ▸) for the full findings, report categories, a StopForumSpam check link and what happened.
+  - Clean sign-ups are dimmed, and runs of three or more fold into one line ("▸ 7 clean sign-ups") that opens on click.
   - Filters with counts: all, flagged, review, silence and **waiting** (flagged and not yet approved or rejected).
 - **Status**: whether the plugin is off, in dry run or live; sign-ups checked and flagged in the last 7 days; AbuseIPDB checks left today; reports sent to AbuseIPDB (today, 7 days, total, and the most recent); and, for each IP list, its number of entries, when it was last downloaded and any download error.
 - **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.

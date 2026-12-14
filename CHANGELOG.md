@@ -2,6 +2,16 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.8.0] - 2026-12-14
+
+### Changed
+- **Sign-ups tab is now one line per row, in fixed columns:** Result · User · Network · AbuseIPDB · IP · Why · When. Every pill, tag, score and button lines up in every row and every row has the same height, whatever the text; long text ends in "…" with the full text on hover.
+- Result and state are merged into one status pill (e.g. "● Waiting · Review →", "✕ Rejected · blocked · reported ✓").
+- The IP, provider, country and IP Lookup moved into a pop-up behind the **IP** button, so rows never grow.
+- One reason label per row with "+N" for the rest.
+- Click a row (or ▸) to open its details. Clean sign-ups are dimmed, and runs of three or more fold into one line.
+- The StopForumSpam link moved from the IP column to the details (where it says whether the IP is listed).
+
 ## [0.7.0] - 2026-12-14
 
 ### Changed

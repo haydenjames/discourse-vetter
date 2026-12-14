@@ -15,6 +15,29 @@ en:
         clean: "Clean"
         tier_review: "Review"
         tier_silence: "Silence"
+        tiny:
+          minutes:
+            one: "%{count}m"
+            other: "%{count}m"
+          hours:
+            one: "%{count}h"
+            other: "%{count}h"
+          days:
+            one: "%{count}d"
+            other: "%{count}d"
+        network:
+          data_center: "Data center"
+          fixed_line: "Fixed line"
+          mobile: "Mobile"
+          university: "University"
+          commercial: "Business"
+          cdn: "CDN"
+          crawler: "Crawler"
+          government: "Government"
+          military: "Military"
+          library: "Library"
+          organization: "Organization"
+          reserved: "Reserved"
         ago:
           minutes:
             one: "%{count}m ago"
@@ -28,8 +51,8 @@ en:
         state:
           dry_run_review: "Dry run: would review"
           dry_run_silence: "Dry run: would silence"
-          waiting: "Waiting for review"
-          silenced_waiting: "Silenced · waiting"
+          waiting: "Waiting"
+          silenced_waiting: "Silenced"
           approved: "Approved"
           approved_by: "Approved by %{username}"
           rejected: "Rejected"
@@ -73,6 +96,11 @@ en:
           deleted: "deleted"
           review_item: "Review item"
           load_more: "Load more"
+          network: "Network & AbuseIPDB"
+          network_short: "Network"
+          clean_group:
+            one: "%{count} clean sign-up, %{newest} – %{oldest} ago"
+            other: "%{count} clean sign-ups, %{newest} – %{oldest} ago"
           copy_ip: "Copy IP"
           open_abuseipdb: "Open this IP on AbuseIPDB"
           no_reports: "no reports"

@@ -283,3 +283,249 @@
     }
   }
 }
+
+// 0.8.0: one-line Sign-ups table.
+.vetter-signups-page {
+  .vetter-table-wrap {
+    overflow-x: auto;
+  }
+
+  .vetter-compact {
+    border-collapse: collapse;
+    width: 100%;
+    // Fixed layout keeps the table inside the page; long cells end in "…".
+    table-layout: fixed;
+    min-width: 58em;
+
+    td {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    // Fixed column widths: every pill, tag, score and button starts at the
+    // same x position in every row, whatever the text.
+    .vetter-col-status {
+      width: 16.5em;
+    }
+
+    .vetter-col-user {
+      width: 10.5em;
+    }
+
+    .vetter-col-net {
+      width: 6.8em;
+    }
+
+    .vetter-col-score {
+      width: 7.8em;
+    }
+
+    .vetter-col-ip {
+      width: 4.4em;
+    }
+
+    th {
+      text-align: left;
+      color: var(--primary-medium);
+      font-weight: normal;
+      font-size: var(--font-down-1);
+      padding: 0.4em 0.6em;
+      border-bottom: 2px solid var(--primary-low);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0 0.6em;
+      // Every row is exactly this tall, whatever is in it.
+      height: 3em;
+      border-bottom: 1px solid var(--primary-low);
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    tr.vetter-row {
+      cursor: pointer;
+
+      &:hover td {
+        background: var(--primary-very-low);
+      }
+
+      &.--clean td {
+        opacity: 0.65;
+      }
+
+      &.--expanded td {
+        border-bottom: none;
+        background: var(--primary-very-low);
+      }
+    }
+
+    tr.vetter-group td {
+      height: auto;
+      padding: 0.25em 0.6em;
+      background: var(--primary-very-low);
+      font-size: var(--font-down-1);
+
+      .btn-link {
+        color: var(--primary-medium);
+        padding: 0;
+      }
+    }
+
+    tr.vetter-detail-row td {
+      white-space: normal;
+      height: auto;
+      padding: 0.6em 0.8em 0.8em 2em;
+      background: var(--primary-very-low);
+      font-size: var(--font-down-1);
+    }
+  }
+
+  .vetter-col-when {
+    color: var(--primary-medium);
+    text-align: right;
+    width: 4.4em;
+  }
+
+  .vetter-toggle {
+    padding: 0 0.3em;
+    color: var(--primary-medium);
+  }
+
+  .vetter-col-user {
+    max-width: 14em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vetter-why-inner {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    overflow: hidden;
+    white-space: nowrap;
+
+    .vetter-chip {
+      flex: 0 1 auto;
+      min-width: 2.5em;
+      max-width: 18em;
+    }
+
+    // One reason per row ("+N" for the rest) keeps every row the same.
+    .vetter-chip {
+      max-width: calc(100% - 3em);
+    }
+
+    .vetter-more {
+      flex: none;
+    }
+  }
+
+  .vetter-pill {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    line-height: 1.5;
+    padding: 0.05em 0.7em;
+    border-radius: 1em;
+    font-size: var(--font-down-1);
+    font-weight: 600;
+    background: var(--primary-low);
+    color: var(--primary-high);
+
+    &.--waiting {
+      background: var(--highlight-low);
+      color: var(--primary);
+    }
+
+    &.--silence {
+      background: var(--danger-low);
+      color: var(--danger);
+    }
+
+    &.--approved {
+      background: var(--success-low);
+      color: var(--success);
+    }
+
+    &.--clean,
+    &.--dry {
+      background: var(--primary-very-low);
+      color: var(--primary-medium);
+      font-weight: normal;
+    }
+  }
+
+  .vetter-net {
+    display: inline-block;
+    vertical-align: middle;
+    line-height: 1.5;
+    font-size: var(--font-down-2);
+    padding: 0 0.45em;
+    border: 1px solid var(--primary-low-mid);
+    border-radius: 3px;
+    color: var(--primary-high);
+    margin-right: 0.4em;
+
+    &.--flag {
+      border-color: var(--highlight-high, #b8860b);
+      color: var(--highlight-high, #b8860b);
+    }
+  }
+
+  .vetter-col-score .vetter-score {
+    display: inline-block;
+    min-width: 3.4em;
+  }
+
+  .vetter-rc {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+    margin-left: 0.2em;
+  }
+
+  .vetter-ip-trigger {
+    padding: 0.1em 0.45em;
+    font-size: var(--font-down-1);
+  }
+
+  .vetter-more {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+  }
+}
+
+.vetter-ip-pop {
+  padding: 0.6em 0.8em;
+  min-width: 18em;
+  max-width: 26em;
+
+  .vetter-ip-tools {
+    display: flex;
+    gap: 0.3em;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .vetter-ip-value {
+    font-family: var(--d-font-family--monospace);
+  }
+
+  .vetter-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.3em 1em;
+    margin: 0.6em 0 0;
+    font-size: var(--font-down-1);
+
+    dt {
+      color: var(--primary-medium);
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+}

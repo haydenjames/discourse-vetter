@@ -3,18 +3,50 @@ import { tracked } from "@glimmer/tracking";
 import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
+import { modifier } from "ember-modifier";
 import IpLookup from "discourse/admin/components/ip-lookup";
+import DMenu from "discourse/float-kit/components/d-menu";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import getURL from "discourse/lib/get-url";
 import { clipboardCopy } from "discourse/lib/utilities";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
-import dFormatDate from "discourse/ui-kit/helpers/d-format-date";
 import { i18n } from "discourse-i18n";
 
 const FILTERS = ["all", "flagged", "review", "silence", "waiting"];
-const MAX_CHIPS = 3;
+const MAX_CHIPS = 1;
+// Runs of this many clean sign-ups (or more) fold into one line.
+const FOLD_MIN = 3;
+
+// AbuseIPDB usage types → short tag text and whether to highlight it.
+const NETWORK_TYPES = {
+  "Data Center/Web Hosting/Transit": ["data_center", true],
+  "Fixed Line ISP": ["fixed_line", false],
+  "Mobile ISP": ["mobile", false],
+  "University/College/School": ["university", false],
+  Commercial: ["commercial", false],
+  "Content Delivery Network": ["cdn", true],
+  "Search Engine Spider": ["crawler", true],
+  Government: ["government", false],
+  Military: ["military", false],
+  Library: ["library", false],
+  Organization: ["organization", false],
+  Reserved: ["reserved", true],
+};
+
+export function networkTag(usageType) {
+  if (!usageType) {
+    return null;
+  }
+  const [key, flag] = NETWORK_TYPES[usageType] || [null, false];
+  return {
+    text: key
+      ? i18n(`admin.vetter.network.${key}`)
+      : usageType.split("/")[0],
+    flag,
+  };
+}
 
 // "Data Center/Web Hosting/Transit", "Vultr Holdings LLC", "US"
 // → "Data Center · Vultr Holdings LLC · US"
@@ -32,12 +64,31 @@ export function sfsUrl(ip) {
   return `https://www.stopforumspam.com/ipcheck/${encodeURIComponent(ip)}`;
 }
 
-// "2d ago", "5h ago", "12m ago"
+function minutesSince(value) {
+  return Math.max(0, (Date.now() - new Date(value).getTime()) / 60000);
+}
+
+// "12m", "5h", "2d"
+export function tinyAgo(value) {
+  if (!value) {
+    return null;
+  }
+  const mins = minutesSince(value);
+  if (mins < 60) {
+    return i18n("admin.vetter.tiny.minutes", { count: Math.round(mins) });
+  }
+  if (mins < 60 * 24) {
+    return i18n("admin.vetter.tiny.hours", { count: Math.round(mins / 60) });
+  }
+  return i18n("admin.vetter.tiny.days", { count: Math.round(mins / 1440) });
+}
+
+// "12m ago", "5h ago", "2d ago"
 export function shortAgo(value) {
   if (!value) {
     return null;
   }
-  const mins = Math.max(0, (Date.now() - new Date(value).getTime()) / 60000);
+  const mins = minutesSince(value);
   if (mins < 60) {
     return i18n("admin.vetter.ago.minutes", { count: Math.round(mins) });
   }
@@ -108,7 +159,8 @@ function findingsFor(c) {
   return (c.matches || []).map(legacyFinding);
 }
 
-// Sign-ups tab: one row per vetted sign-up, newest first.
+// Sign-ups tab: one line per vetted sign-up, newest first. Details open
+// underneath on click; the IP sits in a pop-up so rows never grow.
 export default class VetterSignups extends Component {
   @tracked filter = "all";
   @tracked checks = [];
@@ -116,12 +168,26 @@ export default class VetterSignups extends Component {
   @tracked counts = {};
   @tracked thresholds = { review: 10, silence: 75 };
   @tracked loading = false;
-  @tracked showAllIps = false;
-  @tracked revealed = new Set();
   @tracked expanded = new Set();
+  @tracked openGroups = new Set();
   @tracked copied = null;
 
-  constructor() {
+  // details. Listens once on the table body; each row also has a ▸ button.
+rowClicks = modifier((element) => {
+    const handler = (event) => {
+      if (event.target.closest("a, button, .fk-d-menu, input")) {
+        return;
+      }
+      const row = event.target.closest("tr[data-check-id]");
+      if (row) {
+        this.toggleRow(Number(row.dataset.checkId));
+      }
+    };
+    element.addEventListener("click", handler);
+    return () => element.removeEventListener("click", handler);
+  });
+
+constructor() {
     super(...arguments);
     this.load();
   }
@@ -135,8 +201,40 @@ export default class VetterSignups extends Component {
     }));
   }
 
-  get rows() {
-    return this.checks.map((c) => this.decorate(c));
+  // Rows plus folded runs of clean sign-ups (only on the All filter).
+  get items() {
+    const rows = this.checks.map((c) => this.decorate(c));
+    if (this.filter !== "all") {
+      return rows;
+    }
+    const items = [];
+    let run = [];
+    const flush = () => {
+      if (run.length >= FOLD_MIN && !this.openGroups.has(run[0].id)) {
+        items.push({
+          isGroup: true,
+          key: run[0].id,
+          label: i18n("admin.vetter.signups_page.clean_group", {
+            count: run.length,
+            newest: tinyAgo(run[0].created_at),
+            oldest: tinyAgo(run[run.length - 1].created_at),
+          }),
+        });
+      } else {
+        items.push(...run);
+      }
+      run = [];
+    };
+    for (const row of rows) {
+      if (row.tier) {
+        flush();
+        items.push(row);
+      } else {
+        run.push(row);
+      }
+    }
+    flush();
+    return items;
   }
 
   decorate(c) {
@@ -151,7 +249,6 @@ export default class VetterSignups extends Component {
             : null,
       tierClass: f.tier === "silence" ? "--silence" : "--review",
     }));
-    const isExpanded = this.expanded.has(c.id);
     const score = c.abuseipdb_score;
 
     return {
@@ -159,13 +256,9 @@ export default class VetterSignups extends Component {
       userUrl: c.user_id
         ? getURL(`/admin/users/${c.user_id}/${c.username}`)
         : null,
-      resultLabel: c.tier
-        ? i18n(`admin.vetter.tier_${c.tier}`)
-        : i18n("admin.vetter.clean"),
-      resultClass: c.tier ? `--${c.tier}` : "--clean",
-      ipClass: ip?.includes(":") ? "--v6" : "--v4",
-      ipShown: this.showAllIps || this.revealed.has(c.id),
-      copied: this.copied === c.id,
+      isClean: !c.tier,
+      status: this.status(c),
+      net: networkTag(c.usage_type),
       network: networkLabel(c),
       hasScore: score !== null && score !== undefined,
       scoreClass:
@@ -177,16 +270,13 @@ export default class VetterSignups extends Component {
       abuseipdbUrl: ip ? abuseipdbUrl(ip) : null,
       sfsUrl: ip ? sfsUrl(ip) : null,
       reportsLine: this.reportsLine(c),
-      chips: isExpanded ? findings : findings.slice(0, MAX_CHIPS),
-      hiddenChips:
-        !isExpanded && findings.length > MAX_CHIPS
-          ? findings.length - MAX_CHIPS
-          : 0,
-      findings,
-      // The AbuseIPDB summary line already covers the score match.
+      chips: findings.slice(0, MAX_CHIPS),
+      hiddenChips: Math.max(0, findings.length - MAX_CHIPS),
       detailFindings: findings.filter((f) => f.label !== "AbuseIPDB"),
-      isExpanded,
-      stateLine: this.stateLine(c),
+      isExpanded: this.expanded.has(c.id),
+      copied: this.copied === c.id,
+      when: tinyAgo(c.created_at),
+      whenTitle: new Date(c.created_at).toLocaleString(),
       history: this.historyLine(c),
       reviewUrl: c.state?.reviewable_id
         ? getURL(`/review/${c.state.reviewable_id}`)
@@ -195,9 +285,6 @@ export default class VetterSignups extends Component {
   }
 
   reportsLine(c) {
-    if (c.abuseipdb_score === null || c.abuseipdb_score === undefined) {
-      return null;
-    }
     if (c.abuseipdb_reports === 0) {
       return i18n("admin.vetter.signups_page.no_reports");
     }
@@ -208,50 +295,61 @@ export default class VetterSignups extends Component {
       count: c.abuseipdb_reports,
     });
     const ago = shortAgo(c.abuseipdb_last_reported_at);
-    return ago ? `${reports} · ${ago}` : reports;
+    return ago ? `${reports}, last ${ago}` : reports;
   }
 
-  // The current state, short: "Waiting for review", "Rejected · blocked".
-  stateLine(c) {
+  // One pill for result + current state: "● Waiting · Review →",
+  // "✕ Rejected · blocked · reported ✓", "✓ Clean".
+  status(c) {
     const s = c.state || {};
     const t = (key, opts) => i18n(`admin.vetter.state.${key}`, opts);
 
     if (!c.tier) {
-      return null;
+      return { text: `✓ ${i18n("admin.vetter.clean")}`, cls: "--clean" };
     }
     if (c.dry_run) {
       return {
         text: t(c.tier === "silence" ? "dry_run_silence" : "dry_run_review"),
+        cls: "--dry",
+      };
+    }
+    if (s.review_status === "pending" && !s.deleted) {
+      return {
+        text: `● ${t(c.tier === "silence" ? "silenced_waiting" : "waiting")}`,
+        cls: c.tier === "silence" ? "--silence" : "--waiting",
+        link: true,
       };
     }
 
-    const parts = [];
-    let waiting = false;
-    if (s.review_status === "pending" && !s.deleted) {
-      waiting = true;
-      parts.push(t(c.tier === "silence" ? "silenced_waiting" : "waiting"));
-    } else if (s.review_status === "approved") {
-      parts.push(
+    let text;
+    let cls = "--done";
+    if (s.review_status === "approved") {
+      text = `✓ ${
         s.decided_by
           ? t("approved_by", { username: s.decided_by })
           : t("approved")
-      );
+      }`;
+      cls = "--approved";
     } else if (s.review_status === "rejected") {
-      parts.push(t("rejected"));
+      text = `✕ ${t("rejected")}`;
     } else if (s.review_status === "ignored") {
-      parts.push(t("ignored"));
+      text = t("ignored");
     } else if (s.deleted) {
-      parts.push(t("deleted"));
+      text = `✕ ${t("deleted")}`;
     } else {
-      parts.push(c.outcome);
+      text = `${i18n(`admin.vetter.tier_${c.tier}`)} · ${c.outcome}`;
+      cls = c.tier === "silence" ? "--silence" : "--waiting";
     }
     if (s.blocked) {
-      parts.push(t("blocked"));
+      text += ` · ${t("blocked")}`;
     }
-    return { text: parts.join(" · "), reported: !!s.reported, waiting };
+    if (s.reported) {
+      text += ` · ${t("reported")} ✓`;
+    }
+    return { text, cls };
   }
 
-  // The full story, for the expanded row.
+  // The full story, for the details row.
   historyLine(c) {
     const s = c.state || {};
     const t = (key, opts) => i18n(`admin.vetter.history.${key}`, opts);
@@ -312,22 +410,12 @@ export default class VetterSignups extends Component {
     this.load();
   }
 
-  // IPs are hidden until asked for, like Discourse's own admin pages.
-  @action
-  revealIp(id) {
-    this.revealed = new Set([...this.revealed, id]);
-  }
+  // Clicking anywhere on a row (except links, buttons and menus) opens its
+  
+  
 
   @action
-  toggleAllIps() {
-    this.showAllIps = !this.showAllIps;
-    if (!this.showAllIps) {
-      this.revealed = new Set();
-    }
-  }
-
-  @action
-  toggleExpanded(id) {
+  toggleRow(id) {
     const next = new Set(this.expanded);
     if (next.has(id)) {
       next.delete(id);
@@ -335,6 +423,11 @@ export default class VetterSignups extends Component {
       next.add(id);
     }
     this.expanded = next;
+  }
+
+  @action
+  openGroup(key) {
+    this.openGroups = new Set([...this.openGroups, key]);
   }
 
   @action
@@ -361,150 +454,177 @@ export default class VetterSignups extends Component {
             class={{if (eq f.id this.filter) "btn-primary" "btn-default"}}
           ><span class="vetter-count">{{f.count}}</span></DButton>
         {{/each}}
-        <DButton
-          @icon={{if this.showAllIps "far-eye-slash" "far-eye"}}
-          @label={{if
-            this.showAllIps
-            "admin.vetter.signups_page.hide_ips"
-            "admin.vetter.signups_page.show_all_ips"
-          }}
-          @action={{this.toggleAllIps}}
-          class="btn-default btn-small vetter-toggle-ips"
-        />
       </div>
 
-      {{#if this.rows.length}}
-        <table class="d-table vetter-table">
-          <thead class="d-table__header">
-            <tr class="d-table__row">
-              <th class="d-table__header-cell">{{i18n
-                  "admin.vetter.signups_page.when"
-                }}</th>
-              <th class="d-table__header-cell">{{i18n
-                  "admin.vetter.signups_page.user"
-                }}</th>
-              <th class="d-table__header-cell">{{i18n
-                  "admin.vetter.signups_page.ip"
-                }}</th>
-              <th class="d-table__header-cell">{{i18n
-                  "admin.vetter.signups_page.abuseipdb"
-                }}</th>
-              <th class="d-table__header-cell">{{i18n
-                  "admin.vetter.signups_page.result"
-                }}</th>
-              <th class="d-table__header-cell">{{i18n
-                  "admin.vetter.signups_page.details"
-                }}</th>
-            </tr>
-          </thead>
-          <tbody class="d-table__body">
-            {{#each this.rows as |row|}}
-              <tr class="d-table__row {{if row.isExpanded '--expanded'}}">
-                <td class="d-table__cell vetter-when">{{dFormatDate
-                    row.created_at
-                    leaveAgo="true"
-                  }}</td>
-                <td class="d-table__cell">
-                  {{#if row.userUrl}}
-                    <a href={{row.userUrl}}>{{row.username}}</a>
-                  {{else}}
-                    <span class="vetter-deleted">{{row.username}}
-                      ({{i18n "admin.vetter.signups_page.deleted"}})</span>
-                  {{/if}}
-                </td>
-                <td class="d-table__cell vetter-ip {{row.ipClass}}">
-                  {{#if row.ip_address}}
-                    {{#if row.ipShown}}
-                      <div class="vetter-ip-tools">
-                        <span class="vetter-ip-value">{{row.ip_address}}</span>
-                        <DButton
-                          @icon={{if row.copied "check" "copy"}}
-                          @translatedTitle={{i18n
-                            "admin.vetter.signups_page.copy_ip"
-                          }}
-                          @action={{fn this.copyIp row}}
-                          class="btn-flat btn-small vetter-copy"
-                        />
-                      </div>
-                      <div class="vetter-ip-tools">
-                        {{#if row.user_id}}
-                          <IpLookup
-                            @ip={{row.ip_address}}
-                            @userId={{row.user_id}}
-                            @ipType="registration"
-                          />
-                        {{/if}}
+      {{#if this.items.length}}
+        <div class="vetter-table-wrap">
+          <table class="vetter-table vetter-compact">
+            <thead>
+              <tr>
+                <th class="vetter-col-status">{{i18n
+                    "admin.vetter.signups_page.result"
+                  }}</th>
+                <th class="vetter-col-user">{{i18n
+                    "admin.vetter.signups_page.user"
+                  }}</th>
+                <th class="vetter-col-net">{{i18n
+                    "admin.vetter.signups_page.network_short"
+                  }}</th>
+                <th class="vetter-col-score">AbuseIPDB</th>
+                <th class="vetter-col-ip">{{i18n
+                    "admin.vetter.signups_page.ip"
+                  }}</th>
+                <th class="vetter-col-why">{{i18n
+                    "admin.vetter.signups_page.details"
+                  }}</th>
+                <th class="vetter-col-when">{{i18n
+                    "admin.vetter.signups_page.when"
+                  }}</th>
+              </tr>
+            </thead>
+            <tbody {{this.rowClicks}}>
+              {{#each this.items as |item|}}
+                {{#if item.isGroup}}
+                  <tr class="vetter-group">
+                    <td colspan="7">
+                      <button
+                        type="button"
+                        class="btn-link"
+                        {{on "click" (fn this.openGroup item.key)}}
+                      >▸ {{item.label}}</button>
+                    </td>
+                  </tr>
+                {{else}}
+                  <tr
+                    class="vetter-row
+                      {{if item.isClean '--clean'}}
+                      {{if item.isExpanded '--expanded'}}"
+                    data-check-id={{item.id}}
+                  >
+                    <td class="vetter-col-status">
+                      {{#if item.status.link}}
                         <a
-                          class="btn btn-default btn-small"
-                          href={{row.sfsUrl}}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >SFS ↗</a>
-                      </div>
-                    {{else}}
-                      <DButton
-                        @icon="far-eye"
-                        @label="admin.vetter.signups_page.show_ip"
-                        @action={{fn this.revealIp row.id}}
-                        class="btn-default btn-small vetter-show-ip"
-                      />
-                    {{/if}}
-                  {{/if}}
-                  {{#if row.network}}
-                    <div class="vetter-network">{{row.network}}</div>
-                  {{/if}}
-                </td>
-                <td class="d-table__cell vetter-score-cell">
-                  {{#if row.hasScore}}
-                    {{#if row.abuseipdbUrl}}
-                      <a
-                        class="vetter-score {{row.scoreClass}}"
-                        href={{row.abuseipdbUrl}}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={{i18n "admin.vetter.signups_page.open_abuseipdb"}}
-                      >{{row.abuseipdb_score}}% ↗</a>
-                    {{else}}
-                      <span
-                        class="vetter-score {{row.scoreClass}}"
-                      >{{row.abuseipdb_score}}%</span>
-                    {{/if}}
-                    {{#if row.reportsLine}}
-                      <div class="vetter-sub">{{row.reportsLine}}</div>
-                    {{/if}}
-                  {{else}}
-                    –
-                  {{/if}}
-                </td>
-                <td class="d-table__cell">
-                  <span
-                    class="vetter-badge {{row.resultClass}}"
-                  >{{row.resultLabel}}</span>
-                  {{#if row.stateLine}}
-                    <div
-                      class="vetter-state {{if row.stateLine.waiting '--waiting'}}"
-                    >
-                      {{row.stateLine.text}}
-                      {{#if row.stateLine.reported}}
-                        ·
-                        {{i18n "admin.vetter.state.reported"}}
-                        <span class="vetter-ok">✓</span>
+                          class="vetter-pill {{item.status.cls}}"
+                          href={{item.reviewUrl}}
+                          title={{item.history}}
+                        >{{item.status.text}} · {{i18n
+                            "admin.vetter.state.review_link"
+                          }}</a>
+                      {{else}}
+                        <span
+                          class="vetter-pill {{item.status.cls}}"
+                          title={{item.history}}
+                        >{{item.status.text}}</span>
                       {{/if}}
-                      {{#if row.stateLine.waiting}}
-                        {{#if row.reviewUrl}}
-                          ·
-                          <a href={{row.reviewUrl}}>{{i18n
-                              "admin.vetter.state.review_link"
-                            }}</a>
+                    </td>
+                    <td class="vetter-col-user">
+                      {{#if item.userUrl}}
+                        <a href={{item.userUrl}}>{{item.username}}</a>
+                      {{else}}
+                        <span class="vetter-deleted">{{item.username}}
+                          ({{i18n "admin.vetter.signups_page.deleted"}})</span>
+                      {{/if}}
+                    </td>
+                    <td class="vetter-col-net">
+                      {{#if item.net}}
+                        <span
+                          class="vetter-net {{if item.net.flag '--flag'}}"
+                          title={{item.network}}
+                        >{{item.net.text}}</span>
+                      {{/if}}
+                    </td>
+                    <td class="vetter-col-score">
+                      {{#if item.hasScore}}
+                        {{#if item.abuseipdbUrl}}
+                          <a
+                            class="vetter-score {{item.scoreClass}}"
+                            href={{item.abuseipdbUrl}}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={{if
+                              item.reportsLine
+                              item.reportsLine
+                              (i18n "admin.vetter.signups_page.open_abuseipdb")
+                            }}
+                          >{{item.abuseipdb_score}}% ↗</a>
+                        {{else}}
+                          <span
+                            class="vetter-score {{item.scoreClass}}"
+                          >{{item.abuseipdb_score}}%</span>
                         {{/if}}
+                        {{#if item.abuseipdb_reports}}
+                          <span
+                            class="vetter-rc"
+                            title={{item.reportsLine}}
+                          >{{item.abuseipdb_reports}}</span>
+                        {{/if}}
+                      {{else}}
+                        <span class="vetter-dash">—</span>
                       {{/if}}
-                    </div>
-                  {{/if}}
-                </td>
-                <td class="d-table__cell vetter-why">
-                  {{#if row.chips.length}}
-                    <div class="vetter-chips">
-                      {{#each row.chips as |chip|}}
+                    </td>
+                    <td class="vetter-col-ip">
+                      {{#if item.ip_address}}
+                        <DMenu
+                          @identifier="vetter-ip"
+                          @icon="far-eye"
+                          @label={{i18n "admin.vetter.signups_page.ip"}}
+                          @triggerClass="btn-default btn-small vetter-ip-trigger"
+                          @closeOnClickOutside={{false}}
+                          @modalForMobile={{true}}
+                        >
+                          <:content>
+                            <div class="vetter-ip-pop">
+                              <div class="vetter-ip-tools">
+                                <span
+                                  class="vetter-ip-value"
+                                >{{item.ip_address}}</span>
+                                <DButton
+                                  @icon={{if item.copied "check" "copy"}}
+                                  @translatedTitle={{i18n
+                                    "admin.vetter.signups_page.copy_ip"
+                                  }}
+                                  @action={{fn this.copyIp item}}
+                                  class="btn-flat btn-small"
+                                />
+                                {{#if item.user_id}}
+                                  <IpLookup
+                                    @ip={{item.ip_address}}
+                                    @userId={{item.user_id}}
+                                    @ipType="registration"
+                                  />
+                                {{/if}}
+                              </div>
+                              <dl class="vetter-facts">
+                                {{#if item.network}}
+                                  <dt>{{i18n
+                                      "admin.vetter.signups_page.network_short"
+                                    }}</dt>
+                                  <dd>{{item.network}}</dd>
+                                {{/if}}
+                                {{#if item.hasScore}}
+                                  <dt>AbuseIPDB</dt>
+                                  <dd>{{item.abuseipdb_score}}%{{#if
+                                      item.reportsLine
+                                    }}, {{item.reportsLine}}{{/if}}
+                                    ·
+                                    <a
+                                      href={{item.abuseipdbUrl}}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >{{i18n
+                                        "admin.vetter.signups_page.view_abuseipdb"
+                                      }}
+                                      ↗</a></dd>
+                                {{/if}}
+                              </dl>
+                            </div>
+                          </:content>
+                        </DMenu>
+                      {{/if}}
+                    </td>
+                    <td class="vetter-col-why">
+                      <div class="vetter-why-inner">
+                      {{#each item.chips as |chip|}}
                         {{#if chip.url}}
                           <a
                             class="vetter-chip {{chip.tierClass}}"
@@ -522,93 +642,100 @@ export default class VetterSignups extends Component {
                           ><strong>{{chip.label}}</strong>
                             {{chip.short}}</span>
                         {{/if}}
+                      {{else}}
+                        <span class="vetter-dash">—</span>
                       {{/each}}
-                      {{#if row.hiddenChips}}
-                        <button
-                          type="button"
-                          class="vetter-chip --more"
-                          {{on "click" (fn this.toggleExpanded row.id)}}
-                        >+{{row.hiddenChips}}</button>
+                      {{#if item.hiddenChips}}
+                        <span class="vetter-more">+{{item.hiddenChips}}</span>
                       {{/if}}
+                      </div>
+                    </td>
+                    <td class="vetter-col-when" title={{item.whenTitle}}>
+                      {{item.when}}
                       <button
                         type="button"
-                        class="btn-link vetter-expand"
-                        {{on "click" (fn this.toggleExpanded row.id)}}
-                      >{{if
-                          row.isExpanded
-                          (i18n "admin.vetter.signups_page.less")
-                          (i18n "admin.vetter.signups_page.more")
-                        }}</button>
-                    </div>
-                  {{else}}
-                    <span class="vetter-dash">—</span>
+                        class="btn-flat vetter-toggle"
+                        aria-expanded={{if item.isExpanded "true" "false"}}
+                        title={{i18n "admin.vetter.signups_page.more"}}
+                        {{on "click" (fn this.toggleRow item.id)}}
+                      >{{if item.isExpanded "▾" "▸"}}</button>
+                    </td>
+                  </tr>
+                  {{#if item.isExpanded}}
+                    <tr class="vetter-detail-row">
+                      <td colspan="7">
+                        <dl class="vetter-facts">
+                          {{#if item.hasScore}}
+                            <dt>AbuseIPDB</dt>
+                            <dd>
+                              {{i18n
+                                "admin.vetter.signups_page.abuseipdb_detail"
+                                score=item.abuseipdb_score
+                              }}{{#if item.reportsLine}},
+                                {{item.reportsLine}}{{/if}}.
+                              {{#if item.abuseipdb_categories}}
+                                {{i18n "admin.vetter.signups_page.categories"}}
+                                {{item.abuseipdb_categories}}.
+                              {{/if}}
+                              {{#if item.abuseipdbUrl}}
+                                <a
+                                  href={{item.abuseipdbUrl}}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >{{i18n
+                                    "admin.vetter.signups_page.view_abuseipdb"
+                                  }}
+                                  ↗</a>
+                              {{/if}}
+                            </dd>
+                          {{/if}}
+                          {{#each item.detailFindings as |f|}}
+                            <dt>{{f.label}}</dt>
+                            <dd>{{f.detail}}
+                              {{#if f.url}}
+                                <a
+                                  href={{f.url}}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >↗</a>
+                              {{/if}}
+                            </dd>
+                          {{/each}}
+                          {{#if item.network}}
+                            <dt>{{i18n
+                                "admin.vetter.signups_page.network_short"
+                              }}</dt>
+                            <dd>{{item.network}}</dd>
+                          {{/if}}
+                          {{#if item.sfsUrl}}
+                            <dt>StopForumSpam</dt>
+                            <dd><a
+                                href={{item.sfsUrl}}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >{{i18n "admin.vetter.signups_page.check_sfs"}}
+                                ↗</a></dd>
+                          {{/if}}
+                          <dt>{{i18n
+                              "admin.vetter.signups_page.what_happened"
+                            }}</dt>
+                          <dd>{{item.history}}
+                            {{#if item.reviewUrl}}
+                              ·
+                              <a href={{item.reviewUrl}}>{{i18n
+                                  "admin.vetter.signups_page.review_item"
+                                }}</a>
+                            {{/if}}
+                          </dd>
+                        </dl>
+                      </td>
+                    </tr>
                   {{/if}}
-                </td>
-              </tr>
-              {{#if row.isExpanded}}
-                <tr class="d-table__row vetter-detail-row">
-                  <td class="d-table__cell"></td>
-                  <td class="d-table__cell" colspan="5">
-                    <dl class="vetter-facts">
-                      {{#if row.hasScore}}
-                        <dt>AbuseIPDB</dt>
-                        <dd>
-                          {{i18n
-                            "admin.vetter.signups_page.abuseipdb_detail"
-                            score=row.abuseipdb_score
-                          }}
-                          {{#if row.reportsLine}}({{row.reportsLine}}).{{/if}}
-                          {{#if row.abuseipdb_categories}}
-                            {{i18n "admin.vetter.signups_page.categories"}}
-                            {{row.abuseipdb_categories}}.
-                          {{/if}}
-                          {{#if row.abuseipdbUrl}}
-                            <a
-                              href={{row.abuseipdbUrl}}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >{{i18n "admin.vetter.signups_page.view_abuseipdb"}}
-                              ↗</a>
-                          {{/if}}
-                        </dd>
-                      {{/if}}
-                      {{#each row.detailFindings as |f|}}
-                        <dt>{{f.label}}</dt>
-                        <dd>{{f.detail}}
-                          {{#if f.url}}
-                            <a
-                              href={{f.url}}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >↗</a>
-                          {{/if}}
-                        </dd>
-                      {{/each}}
-                      {{#if row.sfsUrl}}
-                        <dt>StopForumSpam</dt>
-                        <dd><a
-                            href={{row.sfsUrl}}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >{{i18n "admin.vetter.signups_page.check_sfs"}}
-                            ↗</a></dd>
-                      {{/if}}
-                      <dt>{{i18n "admin.vetter.signups_page.what_happened"}}</dt>
-                      <dd>{{row.history}}
-                        {{#if row.reviewUrl}}
-                          ·
-                          <a href={{row.reviewUrl}}>{{i18n
-                              "admin.vetter.signups_page.review_item"
-                            }}</a>
-                        {{/if}}
-                      </dd>
-                    </dl>
-                  </td>
-                </tr>
-              {{/if}}
-            {{/each}}
-          </tbody>
-        </table>
+                {{/if}}
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
 
         {{#if this.canLoadMore}}
           <DButton
