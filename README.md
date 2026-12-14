@@ -281,7 +281,7 @@ LOAD_PLUGINS=1 bin/rspec plugins/discourse-vetter/spec
 
 ## Support
 
-Questions, bug reports and ideas: please post in the plugin's topic on [Meta Discourse](https://meta.discourse.org) (link coming soon) or on [LinuxCommunity.io](https://linuxcommunity.io).
+Questions, bug reports and ideas: please post in the plugin's topic on [Meta Discourse](https://meta.discourse.org/t/discourse-vetter-vet-new-sign-ups-against-abuseipdb-stopforumspam-and-ip-blocklists/420019) or on [LinuxCommunity.io](https://linuxcommunity.io).
 
 ## Credits
 
