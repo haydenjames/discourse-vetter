@@ -55,6 +55,11 @@ export default class VetterStatus extends Component {
       : i18n("admin.vetter.status_page.mode_live");
   }
 
+  get presetLabel() {
+    const preset = this.status?.preset || "custom";
+    return i18n(`admin.vetter.status_page.preset_${preset}`);
+  }
+
   get lists() {
     return (this.status?.blocklists?.lists || []).map((l) => ({
       ...l,
@@ -122,6 +127,8 @@ export default class VetterStatus extends Component {
             <dl class="vetter-facts">
               <dt>{{i18n "admin.vetter.status_page.mode"}}</dt>
               <dd>{{this.modeLabel}}</dd>
+              <dt>{{i18n "admin.vetter.status_page.preset"}}</dt>
+              <dd>{{this.presetLabel}}</dd>
               <dt>{{i18n "admin.vetter.status_page.last_7_days"}}</dt>
               <dd>{{i18n
                   "admin.vetter.status_page.counts"

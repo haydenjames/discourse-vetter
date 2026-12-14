@@ -60,6 +60,7 @@ module ::DiscourseVetter
       render json: {
                enabled: SiteSetting.vetter_enabled,
                dry_run: SiteSetting.vetter_dry_run,
+               preset: SiteSetting.vetter_preset,
                last_7_days: {
                  checked: Check.where("created_at > ?", since).count,
                  review: Check.where("created_at > ?", since).where(tier: "review").count,

@@ -122,6 +122,10 @@ en:
         status_page:
           overview: "Overview"
           mode: "Mode"
+          preset: "Preset"
+          preset_standard: "Standard (AbuseIPDB 20 / 80, StopForumSpam 30 / 80)"
+          preset_aggressive: "Aggressive (AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups reviewed)"
+          preset_custom: "Custom (thresholds set by hand)"
           mode_off: "Off (vetter_enabled is unchecked)"
           mode_dry_run: "Dry run: flagged sign-ups are recorded but nobody is reviewed or silenced"
           mode_live: "Live: flagged sign-ups are sent to review or silenced"

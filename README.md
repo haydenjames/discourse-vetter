@@ -20,17 +20,18 @@ Each source can be switched on or off. The staff log and review note say exactly
 ## What it does
 
 - **Vets every new sign-up** in a background job, so registration is never slowed down.
+- **Presets:** `vetter preset` on the Settings tab sets all thresholds at once. **Standard** (default) is AbuseIPDB 20 / 80 and StopForumSpam 30 / 80. **Aggressive** is AbuseIPDB 2 / 40 and StopForumSpam 5 / 40, sends data center sign-ups to review and vets invited users too. Changing any threshold by hand switches the preset to **Custom**.
 - **Two tiers**, so borderline sign-ups get a look and high-risk ones are stopped:
 
   | Tier | AbuseIPDB score | StopForumSpam confidence | What happens |
   |---|---|---|---|
-  | **Review** | ≥ 10 | ≥ 25 | Added to the **review queue**. The user can still post. |
-  | **Silence** | ≥ 75 | ≥ 75 | **Silenced** and added to the review queue. Approving lifts the silence; rejecting deletes the account. |
+  | **Review** | ≥ 20 | ≥ 30 | Added to the **review queue**. The user can still post. |
+  | **Silence** | ≥ 80 | ≥ 80 | **Silenced** and added to the review queue. Approving lifts the silence; rejecting deletes the account. |
   | IP list hit | | | Depends on the list: **silence lists** (Spamhaus DROP by default) or **review lists** (for broader lists such as CrowdSec or FireHOL) |
   | IP history | | | **Review**: the IP was used by an account that staff deleted in the last 180 days (on by default). Discourse logs the deleted account's last-used IP, so a return from a different IP isn't matched. |
   | Data center IP | | | **Review**: AbuseIPDB classes the IP as data center or hosting, such as Vultr, DigitalOcean or AWS (off by default) |
 
-  If several sources match, the strongest tier wins. All thresholds are settings.
+  Numbers shown are the Standard preset. If several sources match, the strongest tier wins. All thresholds are settings.
 - **Dry run** (on by default): records which tier each sign-up would have hit, and does nothing else. Use it for a week or two, then turn it off.
 - **Reports blocked IPs** to AbuseIPDB when staff use **Delete spammer** or block a single IP under Screened IPs (optional, off by default).
 - **Fails open.** If a source is down, slow or out of quota, nobody is blocked.
@@ -141,21 +142,22 @@ On CrowdSec's free plan an integration may be downloaded **once every 24 hours**
 | Tab | Setting | Default | |
 |---|---|---|---|
 | Settings | `vetter_enabled` | off | Master switch |
+| Settings | `vetter_preset` | standard | standard, aggressive or custom; sets the thresholds below |
 | Settings | `vetter_dry_run` | on | Record only, take no action |
 | Settings | `vetter_skip_invited_users` | on | Don't vet invited users |
 | Settings | `vetter_ip_allowlist` | | IPs or ranges to never check or report |
 | Settings | `vetter_review_deleted_ips` | on | Review sign-ups whose IP was used by an account staff deleted in the last 180 days |
 | AbuseIPDB | `vetter_abuseipdb_api_key` | | Your API key (stored as a secret). Checks are on when set. |
-| AbuseIPDB | `vetter_abuseipdb_review_score` | 10 | Review at or above this score |
-| AbuseIPDB | `vetter_abuseipdb_silence_score` | 75 | Silence at or above this score |
+| AbuseIPDB | `vetter_abuseipdb_review_score` | 20 | Review at or above this score |
+| AbuseIPDB | `vetter_abuseipdb_silence_score` | 80 | Silence at or above this score |
 | AbuseIPDB | `vetter_review_datacenter_ips` | off | Review sign-ups from data center or hosting IPs, whatever their score |
 | AbuseIPDB | `vetter_abuseipdb_max_age_days` | 90 | Only count reports this recent |
 | AbuseIPDB | `vetter_abuseipdb_cache_hours` | 24 | Cache results per IP (0 = off) |
 | StopForumSpam | `vetter_stopforumspam_enabled` | off | Use StopForumSpam |
 | StopForumSpam | `vetter_stopforumspam_check_email` | on | Check the email (MD5 hash only) |
 | StopForumSpam | `vetter_stopforumspam_check_ip` | on | Check the IP |
-| StopForumSpam | `vetter_stopforumspam_review_confidence` | 25 | Review at or above this confidence |
-| StopForumSpam | `vetter_stopforumspam_silence_confidence` | 75 | Silence at or above this confidence |
+| StopForumSpam | `vetter_stopforumspam_review_confidence` | 30 | Review at or above this confidence |
+| StopForumSpam | `vetter_stopforumspam_silence_confidence` | 80 | Silence at or above this confidence |
 | IP lists | `vetter_blocklists_enabled` | off | Use IP lists |
 | IP lists | `vetter_silence_blocklist_urls` | Spamhaus DROP v4 + v6 | Silence-tier lists, downloaded daily |
 | IP lists | `vetter_review_blocklist_urls` | | Review-tier lists, downloaded daily |

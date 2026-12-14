@@ -2,6 +2,17 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.9.0] - 2026-12-14
+
+### Added
+- **Presets** (`vetter_preset`): **standard** (default: AbuseIPDB 20 / 80, StopForumSpam 30 / 80), **aggressive** (AbuseIPDB 2 / 40, StopForumSpam 5 / 40, data center sign-ups sent to review, invited users vetted) and **custom**. Choosing a preset fills in the thresholds; changing any of them by hand switches to custom. The Status tab shows the current preset.
+
+### Changed
+- New default thresholds (the standard preset): AbuseIPDB 20 / 80 (was 10 / 75), StopForumSpam 30 / 80 (was 25 / 75).
+
+### Upgrading from 0.8.0
+- **Your thresholds don't change.** A migration keeps the values you had (including old defaults you never changed) and sets the preset to custom. Pick standard or aggressive whenever you like.
+
 ## [0.8.0] - 2026-12-14
 
 ### Changed

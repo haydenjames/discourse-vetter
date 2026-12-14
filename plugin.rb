@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and can report blocked spammer IPs to AbuseIPDB.
-# version: 0.8.0
+# version: 0.9.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -23,6 +23,7 @@ end
 after_initialize do
   require_relative "lib/discourse_vetter/ip_filter"
   require_relative "lib/discourse_vetter/match"
+  require_relative "lib/discourse_vetter/presets"
   require_relative "lib/discourse_vetter/sources/abuseipdb"
   require_relative "lib/discourse_vetter/sources/stop_forum_spam"
   require_relative "lib/discourse_vetter/sources/blocklists"
@@ -93,6 +94,16 @@ after_initialize do
 
     # A short delay so the moderator's reject reason has been saved first.
     Jobs.enqueue_in(30.seconds, :vetter_report_ip, ip: addr.to_s)
+  end
+
+  # Presets: choosing one fills in its settings; editing one of them by hand
+  # switches the preset to "custom".
+  on(:site_setting_changed) do |name, _old, new_value|
+    if name.to_s == "vetter_preset"
+      ::DiscourseVetter::Presets.apply!(new_value) unless ::DiscourseVetter::Presets.applying?
+    elsif ::DiscourseVetter::Presets::SETTINGS.include?(name.to_s)
+      ::DiscourseVetter::Presets.setting_changed(name, new_value)
+    end
   end
 
   # Download blocklists right away when the list of URLs changes.
