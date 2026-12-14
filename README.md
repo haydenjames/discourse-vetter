@@ -285,7 +285,7 @@ Questions, bug reports and ideas: please post in the plugin's topic on [Meta Dis
 
 ## Credits
 
-Built by Hayden James, [consult.haydenjames.io](https://consult.haydenjames.io).
+Built by Hayden James ([hydn on LinuxCommunity.io](https://linuxcommunity.io/u/hydn)).
 
 ## License
 
