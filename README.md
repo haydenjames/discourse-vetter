@@ -53,7 +53,7 @@ Each source can be switched on or off. The staff log and review note say exactly
 - **Test an IP or email** (on the Status tab): runs the same checks as a sign-up and shows the result. Nothing is recorded and nobody is affected. AbuseIPDB lookups count towards your daily quota.
 - **AbuseIPDB**, **StopForumSpam**, **IP lists** and **Reporting**: the settings for each part. **Settings** lists everything.
 
-In the **review queue**, each sign-up Vetter flagged has a note with the exact reasons, so moderators can decide right there. Admins also get an **Open in Vetter** button under the note box that opens that user's row on the Sign-ups tab.
+In the **review queue**, each sign-up Vetter flagged has a note with the exact reasons, so moderators can decide right there. Admins also get an **Open in Vetter** button below "Add note" that opens that user's row on the Sign-ups tab.
 
 Blocked IPs are handled by Discourse itself: a blocked IP is removed after `max age unmatched ips` days (365 by default) without a new attempt, and 5 or more blocked IPs in the same /24 are merged into a range block. The Status tab shows the current count and links to both.
 
