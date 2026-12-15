@@ -2,6 +2,14 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.13.1] - 2026-12-15
+
+### Changed
+- AbuseIPDB reports no longer repeat AbuseIPDB's own score ("AbuseIPDB 65%") or its hosting flag in the comment; its report page already shows them. The findings line now only adds what other sources found, such as StopForumSpam or an IP list, and is left out when there's nothing to add.
+
+### Fixed
+- Cloudflare sync: IPs blocked with **Delete spammer** or **Reject → Delete and block** now reach the Cloudflare list within a minute. Before, they were only added by the daily sync, because Discourse creates the block and updates its counter in one step.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

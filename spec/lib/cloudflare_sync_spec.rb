@@ -315,6 +315,22 @@ RSpec.describe DiscourseVetter::CloudflareSync do
       expect(Discourse.redis.get(dirty)).to eq("1")
     end
 
+    it "is triggered when Delete spammer blocks the IP" do
+      Discourse.redis.del(described_class::SCHEDULED_KEY)
+      admin = Fabricate(:admin)
+      spammer = Fabricate(:user, ip_address: "198.51.100.120")
+      expect_enqueued_with(job: :vetter_cloudflare_sync) do
+        UserDestroyer.new(admin).destroy(spammer, block_ip: true, context: "spec")
+      end
+      expect(ScreenedIpAddress.where(ip_address: "198.51.100.120").exists?).to eq(true)
+    end
+
+    it "is triggered when an unblock removes the IP" do
+      entry = block("198.51.100.121")
+      Discourse.redis.del(described_class::SCHEDULED_KEY)
+      expect_enqueued_with(job: :vetter_cloudflare_sync) { entry.destroy! }
+    end
+
     it "is triggered by new blocks but not by match counters" do
       Discourse.redis.del(described_class::SCHEDULED_KEY)
       entry = nil

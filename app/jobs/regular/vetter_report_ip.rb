@@ -92,8 +92,12 @@ module ::Jobs
       parts.compact_blank.join(" ").truncate(MAX_COMMENT)
     end
 
-    # "Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%." Only matches about
-    # the IP, never the ones about the email address.
+    # "Flagged at sign-up: SFS IP 17× · 79%, Spamhaus DROP." Only matches about
+    # the IP, never the ones about the email address. AbuseIPDB's own findings
+    # (its score, the hosting flag) are left out: its report page already
+    # shows them, so they would only repeat AbuseIPDB back to itself.
+    ABUSEIPDB_LABELS = %w[AbuseIPDB Hosting].freeze
+
     def self.findings_for(ip)
       check =
         ::DiscourseVetter::Check
@@ -107,7 +111,8 @@ module ::Jobs
       items =
         check.findings.filter_map do |f|
           next unless f["ip_related"]
-          f["label"] == "AbuseIPDB" ? "AbuseIPDB #{check.abuseipdb_score}%" : "#{f["label"]} #{f["short"]}"
+          next if f["source"] == "AbuseIPDB" || ABUSEIPDB_LABELS.include?(f["label"])
+          "#{f["label"]} #{f["short"]}"
         end
       items.any? ? "Flagged at sign-up: #{items.uniq.join(", ")}." : nil
     end

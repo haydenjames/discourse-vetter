@@ -80,10 +80,28 @@ RSpec.describe Jobs::VetterReportIp do
       )
     end
 
-    it "adds IP findings but never the email ones" do
+    it "adds IP findings, but neither the email ones nor AbuseIPDB's own" do
       comment = described_class.comment_for("203.0.113.9")
       expect(comment).to eq(
-        "Forum spam account, blocked by staff. Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%.",
+        "Forum spam account, blocked by staff. Flagged at sign-up: SFS IP 17× · 79%.",
+      )
+    end
+
+    it "adds no findings line when only AbuseIPDB flagged the IP" do
+      DiscourseVetter::Check.where(ip_address: "203.0.113.9").update_all(
+        findings: [
+          { label: "AbuseIPDB", short: "Web Spam", tier: "review", ip_related: true },
+          {
+            source: "AbuseIPDB",
+            label: "Hosting",
+            short: "Vultr",
+            tier: "review",
+            ip_related: true,
+          },
+        ],
+      )
+      expect(described_class.comment_for("203.0.113.9")).to eq(
+        "Forum spam account, blocked by staff.",
       )
     end
 

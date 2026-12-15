@@ -151,7 +151,7 @@ On the **Reporting** tab, turn on `vetter report blocked ips` to report an IP wh
 
 Verifying a domain you own under **Account → Webmasters** is also worth doing. It adds a ✓ to your reports, gives them more weight, and raises your daily limits from 1,000 to 3,000 checks and reports.
 
-Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comment `Forum spam account, blocked by staff.`, followed by what the plugin found at sign-up, for example `Flagged at sign-up: AbuseIPDB 21%, SFS IP 17× · 79%.` Only findings about the IP are included, never the email address. Reports are sent about 30 seconds after the block.
+Reports are sent under categories 10 (Web Spam) and 12 (Blog Spam) with the comment `Forum spam account, blocked by staff.`, followed by what the plugin found at sign-up that AbuseIPDB doesn't already know, for example `Flagged at sign-up: SFS IP 17× · 79%, Spamhaus DROP.` Only findings about the IP are included, never the email address. AbuseIPDB's own score isn't repeated, since its report page already shows it. Reports are sent about 30 seconds after the block.
 
 Optionally (`vetter report include reject reason`, off by default) the reason a moderator typed when rejecting the account in the review queue is added as `Moderator note: …`. Reports are public on AbuseIPDB, so email addresses, links and @usernames are removed from the note automatically, and it is cut to 300 characters. AbuseIPDB reports can't be edited afterwards, only deleted.
 

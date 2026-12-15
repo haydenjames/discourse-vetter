@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and reports confirmed spammers to AbuseIPDB and StopForumSpam.
-# version: 0.13.0
+# version: 0.13.1
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -113,13 +113,21 @@ after_initialize do
   # expired) schedules one debounced sync. Roll-ups delete without callbacks,
   # but create the range entry, which triggers this too; the daily job is the
   # safety net for everything else.
+  # Separate create/destroy callbacks on purpose: "Delete spammer" creates
+  # the entry and bumps its match counter in the same transaction, and a
+  # generic after_commit would only see that last update.
+  add_model_callback(:screened_ip_address, :after_create_commit) do
+    ::DiscourseVetter::CloudflareSync.request!
+  end
+  add_model_callback(:screened_ip_address, :after_destroy_commit) do
+    ::DiscourseVetter::CloudflareSync.request!
+  end
   # Match counters (updated on every blocked attempt) don't trigger a sync;
   # the daily job picks up their effect on the age limit.
-  add_model_callback(:screened_ip_address, :after_commit) do
-    relevant =
-      destroyed? || previously_new_record? || saved_change_to_action_type? ||
-        saved_change_to_ip_address?
-    ::DiscourseVetter::CloudflareSync.request! if relevant
+  add_model_callback(:screened_ip_address, :after_update_commit) do
+    if saved_change_to_action_type? || saved_change_to_ip_address?
+      ::DiscourseVetter::CloudflareSync.request!
+    end
   end
 
   # StopForumSpam reports need the username and email of the deleted account.
