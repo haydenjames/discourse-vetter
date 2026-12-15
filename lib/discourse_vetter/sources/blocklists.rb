@@ -238,7 +238,12 @@ module ::DiscourseVetter
 
         # Compact names for the Sign-ups tab: "Spamhaus" / "DROP", "CrowdSec" / "list".
         def label_for(url)
-          host = URI.parse(url).host.to_s rescue ""
+          host =
+            begin
+              URI.parse(url).host.to_s
+            rescue StandardError
+              ""
+            end
           return "Spamhaus" if host.include?("spamhaus")
           return "CrowdSec" if host.include?("crowdsec")
           return "FireHOL" if url.include?("firehol")
@@ -256,12 +261,17 @@ module ::DiscourseVetter
         end
       end
 
+      # How the last check went: "ok", "no_data" (no list downloaded yet) or "failed".
+      attr_reader :status
+
       # Returns a Match if the IP is on any downloaded list, nil otherwise.
       def vet(ip)
         addr = IPAddr.new(ip)
         addr = addr.native if addr.ipv6? && addr.ipv4_mapped?
         family = addr.ipv4? ? 4 : 6
         value = addr.to_i
+        @status = "failed"
+        loaded = self.class.lists.keys.any? { |url| self.class.ranges_for(url) }
 
         self.class.lists.each do |url, tier|
           ranges = self.class.ranges_for(url)&.dig(family)
@@ -272,6 +282,7 @@ module ::DiscourseVetter
           candidate = idx.nil? ? ranges.last : (idx.zero? ? nil : ranges[idx - 1])
           next unless candidate && value <= candidate[1]
 
+          @status = "ok"
           return(
             Match.new(
               source: "Blocklist",
@@ -283,6 +294,7 @@ module ::DiscourseVetter
             )
           )
         end
+        @status = loaded ? "ok" : "no_data"
         nil
       rescue StandardError => e
         Rails.logger.warn("[discourse-vetter] blocklist check failed: #{e.class}: #{e.message}")

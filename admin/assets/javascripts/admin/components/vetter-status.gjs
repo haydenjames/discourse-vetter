@@ -13,7 +13,12 @@ import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import dFormatDate from "discourse/ui-kit/helpers/d-format-date";
 import { i18n } from "discourse-i18n";
-import { abuseipdbUrl, networkLabel, shortAgo } from "./vetter-signups";
+import {
+  abuseipdbUrl,
+  networkLabel,
+  shortAgo,
+  statusText,
+} from "./vetter-signups";
 
 // 108.52.157.223 → 108.52.x.x (IPv6: first two groups)
 function maskIp(ip) {
@@ -202,6 +207,46 @@ export default class VetterStatus extends Component {
       ...l,
       tierLabel: i18n(`admin.vetter.tier_${l.tier}`),
     }));
+  }
+
+  // What staff did with flagged sign-ups, plus advice on the thresholds.
+  get outcomes() {
+    const o = this.status?.outcomes;
+    return o && o.flagged > 0 ? o : null;
+  }
+
+  get outcomesLine() {
+    const o = this.outcomes;
+    const line = i18n("admin.vetter.status_page.outcomes_line", {
+      days: o.days,
+      flagged: o.flagged,
+      approved: o.approved,
+      removed: o.removed,
+      waiting: o.waiting,
+    });
+    return o.other
+      ? `${line} ${i18n("admin.vetter.status_page.outcomes_other", {
+          count: o.other,
+        })}`
+      : line;
+  }
+
+  get outcomesAdvice() {
+    const o = this.outcomes;
+    return i18n(`admin.vetter.status_page.advice_${o.advice}`, {
+      count: o.silenced_approved,
+    });
+  }
+
+  get testSources() {
+    const sources = this.testResult?.sources;
+    if (!sources) {
+      return null;
+    }
+    return ["abuseipdb", "stopforumspam", "blocklists", "history"]
+      .filter((key) => sources[key])
+      .map((key) => `${i18n(`admin.vetter.sources.${key}`)} ${statusText(sources[key])}`)
+      .join(" · ");
   }
 
   get cloudflare() {
@@ -420,6 +465,15 @@ export default class VetterStatus extends Component {
                   review=this.status.last_7_days.review
                   silence=this.status.last_7_days.silence
                 }}</dd>
+              {{#if this.outcomes}}
+                <dt>{{i18n "admin.vetter.status_page.outcomes"}}</dt>
+                <dd>
+                  {{this.outcomesLine}}
+                  <div
+                    class="vetter-advice --{{this.outcomes.advice}}"
+                  >{{this.outcomesAdvice}}</div>
+                </dd>
+              {{/if}}
             </dl>
           </:content>
         </AdminConfigAreaCard>
@@ -633,6 +687,9 @@ export default class VetterStatus extends Component {
                 {{/unless}}
                 {{#if this.testNetwork}}
                   <span class="vetter-note">{{this.testNetwork}}</span>
+                {{/if}}
+                {{#if this.testSources}}
+                  <div class="vetter-muted">{{this.testSources}}</div>
                 {{/if}}
                 {{#each this.testResult.matches as |m|}}
                   <div class="vetter-match">{{m.source}}

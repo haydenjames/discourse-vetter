@@ -11,6 +11,9 @@ module ::DiscourseVetter
       ADD_URL = "https://www.stopforumspam.com/add"
       TIMEOUT = 5
 
+      # How the last lookup went: "ok" or "failed" (nil if nothing was looked up).
+      attr_reader :status
+
       def self.enabled?
         SiteSetting.vetter_stopforumspam_enabled &&
           (
@@ -52,7 +55,9 @@ module ::DiscourseVetter
         )
         false
       rescue StandardError => e
-        Rails.logger.warn("[discourse-vetter] StopForumSpam report failed: #{e.class}: #{e.message}")
+        Rails.logger.warn(
+          "[discourse-vetter] StopForumSpam report failed: #{e.class}: #{e.message}",
+        )
         false
       end
 
@@ -64,6 +69,7 @@ module ::DiscourseVetter
           query[:emailhash] = Digest::MD5.hexdigest(email.to_s.strip.downcase)
         end
         return [] if query.keys == [:json]
+        @status = "failed"
 
         response =
           Excon.get(
@@ -84,6 +90,7 @@ module ::DiscourseVetter
 
         data = JSON.parse(response.body)
         return [] unless data["success"].to_i == 1
+        @status = "ok"
 
         matches = []
         { "emailhash" => "email", "ip" => "IP" }.each do |key, label|

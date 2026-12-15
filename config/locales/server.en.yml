@@ -6,7 +6,8 @@ en:
     vetter_skip_invited_users: "Don't vet people who join through an invite from a member."
     vetter_ip_allowlist: "IP addresses or ranges (for example 203.0.113.0/24) that are never checked or reported, such as your own office or VPN."
 
-    vetter_review_deleted_ips: "Send a sign-up to the review queue when its IP was used by an account that staff deleted in the last 180 days. Automatic clean-ups of abandoned accounts don't count. Tip: for clear spammers use 'Delete and block' instead, which stops that IP signing up at all."
+    vetter_review_deleted_ips_days: "How far back the IP history check looks for accounts deleted by staff, in days."
+    vetter_review_deleted_ips: "Send a sign-up to the review queue when its IP was used by an account that staff deleted recently (see the next setting). For IPv6, any address in the same /64 counts, since one connection usually gets a whole /64. Automatic clean-ups of abandoned accounts don't count. Tip: for clear spammers use 'Delete and block' instead, which stops that IP signing up at all."
     vetter_review_datacenter_ips: "Send sign-ups from data center or hosting IPs (cloud servers such as Vultr, DigitalOcean or AWS, as classified by AbuseIPDB) to the review queue, even with a low score. Bots often sign up from these, but some real people use a VPS or VPN, so this only ever queues for review."
 
     vetter_abuseipdb_api_key: "Your AbuseIPDB API key, from abuseipdb.com → Account → API → Keys. AbuseIPDB checks are on whenever a key is entered. Free keys allow 1,000 checks a day."

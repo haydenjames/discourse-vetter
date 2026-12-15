@@ -43,6 +43,7 @@ module ::DiscourseVetter
                      outcome: c.outcome,
                      matches: c.matches.to_s.split(" | "),
                      findings: c.findings,
+                     sources: c.sources,
                      abuseipdb_score: c.abuseipdb_score,
                      abuseipdb_reports: c.abuseipdb_reports,
                      abuseipdb_last_reported_at: c.abuseipdb_last_reported_at,
@@ -78,6 +79,7 @@ module ::DiscourseVetter
                  enabled: Sources::StopForumSpam.enabled?,
                },
                reports: reports_summary,
+               outcomes: review_outcomes,
                blocked_ips: {
                  count:
                    ScreenedIpAddress.where(action_type: ScreenedIpAddress.actions[:block]).count,
@@ -213,6 +215,54 @@ module ::DiscourseVetter
       }
     end
 
+    OUTCOME_DAYS = 30
+    OUTCOME_MIN_DECIDED = 20
+
+    # What staff did with flagged sign-ups (live mode only) over the last 30
+    # days, and one piece of advice on the thresholds. Many approvals mean
+    # the settings flag too many real members; almost none mean they could
+    # probably be stricter.
+    def review_outcomes
+      rows = Check.flagged.where(dry_run: false).where("created_at > ?", OUTCOME_DAYS.days.ago).to_a
+      states = states_for(rows)[:by_check]
+      counts = {
+        flagged: rows.size,
+        approved: 0,
+        removed: 0,
+        waiting: 0,
+        other: 0,
+        silenced_approved: 0,
+      }
+      rows.each do |c|
+        s = states[c.id] || {}
+        if s[:review_status] == "approved"
+          counts[:approved] += 1
+          counts[:silenced_approved] += 1 if c.tier == "silence"
+        elsif s[:review_status] == "rejected" || s[:deleted]
+          counts[:removed] += 1
+        elsif s[:review_status] == "pending"
+          counts[:waiting] += 1
+        else
+          # No review item, or it was ignored: counted, but not a decision.
+          counts[:other] += 1
+        end
+      end
+      counts.merge(days: OUTCOME_DAYS, advice: outcome_advice(counts))
+    end
+
+    def outcome_advice(counts)
+      decided = counts[:approved] + counts[:removed]
+      return "too_few" if decided < OUTCOME_MIN_DECIDED
+      return "silence_strict" if counts[:silenced_approved].positive?
+      if counts[:approved] * 2 >= decided
+        return SiteSetting.vetter_preset == "aggressive" ? "loosen_preset" : "loosen_thresholds"
+      end
+      if counts[:approved] * 10 <= decided && SiteSetting.vetter_preset != "aggressive"
+        return "tighten"
+      end
+      "balanced"
+    end
+
     # Lists downloaded before 0.5.0 have no status record yet: show their size.
     def list_status(url)
       status = Sources::Blocklists.status(url)
@@ -302,6 +352,7 @@ module ::DiscourseVetter
                abuseipdb_last_reported_at: vetted.abuseipdb&.last_reported_at,
                abuseipdb_categories: vetted.abuseipdb&.categories&.join(", "),
                findings: vetted.matches.map(&:as_finding),
+               sources: vetted.sources,
                usage_type: vetted.abuseipdb&.usage_type,
                isp: vetted.abuseipdb&.isp,
                country_code: vetted.abuseipdb&.country_code,

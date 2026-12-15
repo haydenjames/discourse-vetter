@@ -263,6 +263,26 @@
     padding: 0;
   }
 
+  .vetter-warn {
+    color: var(--danger);
+    font-size: var(--font-down-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vetter-advice {
+    margin-top: 0.2em;
+    font-size: var(--font-down-1);
+    color: var(--primary-high);
+
+    &.--loosen_preset,
+    &.--loosen_thresholds,
+    &.--silence_strict {
+      color: var(--danger);
+    }
+  }
+
   .vetter-dash {
     color: var(--primary-medium);
   }

@@ -5,6 +5,9 @@ module ::DiscourseVetter
     # AbuseIPDB APIv2. Every method fails open: on any error it returns nil
     # (check) or false (report) and never raises.
     class Abuseipdb
+      # How the last check went: "ok", "cached" or "failed".
+      attr_reader :status
+
       BASE_URL = "https://api.abuseipdb.com/api/v2"
       TIMEOUT = 5
 
@@ -120,7 +123,13 @@ module ::DiscourseVetter
           source: "AbuseIPDB",
           tier: :review,
           label: "Hosting",
-          short: result.isp.to_s.sub(/,?\s+(LLC|Inc\.?|Ltd\.?|Holdings|Limited|GmbH|B\.V\.)\b.*/i, "").truncate(24).presence || "data center",
+          short:
+            result
+              .isp
+              .to_s
+              .sub(/,?\s+(LLC|Inc\.?|Ltd\.?|Holdings|Limited|GmbH|B\.V\.)\b.*/i, "")
+              .truncate(24)
+              .presence || "data center",
           link: "abuseipdb",
           ip_related: true,
           detail:
@@ -130,7 +139,11 @@ module ::DiscourseVetter
 
       def check(ip, max_age_days: SiteSetting.vetter_abuseipdb_max_age_days)
         cached = read_cache(ip)
-        return cached if cached
+        if cached
+          @status = "cached"
+          return cached
+        end
+        @status = "failed"
 
         response =
           Excon.get(
@@ -168,6 +181,7 @@ module ::DiscourseVetter
           )
         result.categories = categories_for(ip, max_age_days) if result.total_reports.positive?
         write_cache(ip, result)
+        @status = "ok"
         result
       rescue StandardError => e
         Rails.logger.warn(

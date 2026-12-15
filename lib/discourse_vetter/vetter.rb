@@ -5,7 +5,7 @@ module ::DiscourseVetter
   # sign-up job and by the "Test an IP or email" box on the Status tab.
   class Vetter
     Result =
-      Struct.new(:matches, :abuseipdb, keyword_init: true) do
+      Struct.new(:matches, :abuseipdb, :sources, keyword_init: true) do
         # :silence if any match is silence tier, :review if any match, else nil.
         def tier
           return nil if matches.empty?
@@ -21,10 +21,13 @@ module ::DiscourseVetter
     def self.run(ip:, email:)
       matches = []
       abuseipdb = nil
+      # How each enabled source's check went: ok, cached, no_data or failed.
+      sources = {}
 
       if ip && Sources::Abuseipdb.enabled?
         source = Sources::Abuseipdb.new
         abuseipdb = source.check(ip)
+        sources["abuseipdb"] = source.status
         match = source.match_for(abuseipdb)
         matches << match if match
         # Also say it's a hosting IP when the score only reached review tier.
@@ -35,20 +38,26 @@ module ::DiscourseVetter
       end
 
       if Sources::StopForumSpam.enabled? && (ip || email.present?)
-        matches.concat(Sources::StopForumSpam.new.vet(ip: ip, email: email))
+        sfs = Sources::StopForumSpam.new
+        matches.concat(sfs.vet(ip: ip, email: email))
+        sources["stopforumspam"] = sfs.status if sfs.status
       end
 
       if ip && Sources::Blocklists.enabled?
-        match = Sources::Blocklists.new.vet(ip)
+        lists = Sources::Blocklists.new
+        match = lists.vet(ip)
+        sources["blocklists"] = lists.status
         matches << match if match
       end
 
       if ip && Sources::History.enabled?
-        match = Sources::History.new.vet(ip)
+        history = Sources::History.new
+        match = history.vet(ip)
+        sources["history"] = history.status
         matches << match if match
       end
 
-      Result.new(matches: matches, abuseipdb: abuseipdb)
+      Result.new(matches: matches, abuseipdb: abuseipdb, sources: sources.compact)
     end
   end
 end

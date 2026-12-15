@@ -18,7 +18,9 @@ module ::Jobs
       matches = vetted.matches
       tier = vetted.tier
 
-      user.custom_fields["vetter_abuseipdb_score"] = vetted.abuseipdb_score if vetted.abuseipdb_score
+      user.custom_fields[
+        "vetter_abuseipdb_score"
+      ] = vetted.abuseipdb_score if vetted.abuseipdb_score
       user.custom_fields["vetter_checked_at"] = Time.zone.now.iso8601
       user.custom_fields["vetter_matches"] = matches.map(&:to_s).join(" | ").presence
       user.save_custom_fields
@@ -62,6 +64,7 @@ module ::Jobs
         abuseipdb_last_reported_at: vetted.abuseipdb&.last_reported_at,
         abuseipdb_categories: vetted.abuseipdb&.categories&.join(", ")&.truncate(200).presence,
         findings: vetted.matches.map(&:as_finding).presence,
+        sources: vetted.sources.presence,
         dry_run: SiteSetting.vetter_dry_run,
       )
     rescue StandardError => e
@@ -121,7 +124,8 @@ module ::Jobs
       ReviewableNote.create!(
         reviewable: reviewable,
         user: Discourse.system_user,
-        content: "#{NOTE_PREFIX} #{parts.uniq.join(" · ")}".truncate(ReviewableNote::MAX_CONTENT_LENGTH),
+        content:
+          "#{NOTE_PREFIX} #{parts.uniq.join(" · ")}".truncate(ReviewableNote::MAX_CONTENT_LENGTH),
       )
     rescue StandardError => e
       Rails.logger.warn("[discourse-vetter] could not add review note: #{e.class}: #{e.message}")

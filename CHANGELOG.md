@@ -2,6 +2,20 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.13.0] - 2026-12-15
+
+### Added
+- **Review outcomes on the Status tab:** how many flagged sign-ups staff approved, removed or haven't decided yet in the last 30 days, with advice on the settings once there are enough decisions (20). For example: many approvals suggest switching to Standard or raising the review thresholds; approved silenced members suggest raising the silence thresholds; almost no approvals suggest Aggressive could catch more.
+- **Source status per sign-up:** each check records whether AbuseIPDB, StopForumSpam, the IP lists and the IP history answered, were cached, had no data yet or failed. A clean sign-up that a source couldn't check shows "⚠ … failed" on the Sign-ups tab, and the details list how each source went. The test box on the Status tab shows the same.
+- `vetter_review_deleted_ips_days` (default 180): how far back the IP history check looks.
+
+### Changed
+- **IP history matches IPv6 by /64:** a sign-up from any address in the same /64 as an account staff deleted is sent to review, since one connection usually gets a whole /64. IPv4 still matches exactly. Addresses are compared as addresses, not text.
+- "What happened" on the Sign-ups tab reads as a timeline: "→" between steps, "·" for things that happen together.
+
+### Fixed
+- On the Sign-ups tab, a sign-up from the last minute showed "just now" in the narrow When column, covering the ▸ button. It now shows "now".
+
 ## [0.12.0] - 2026-12-14
 
 ### Added

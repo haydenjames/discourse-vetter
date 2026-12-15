@@ -76,7 +76,7 @@ export function tinyAgo(value) {
   }
   const mins = minutesSince(value);
   if (mins < 1) {
-    return i18n("admin.vetter.ago.now");
+    return i18n("admin.vetter.tiny.now");
   }
   if (mins < 60) {
     return i18n("admin.vetter.tiny.minutes", { count: Math.round(mins) });
@@ -157,6 +157,34 @@ export function legacyFinding(text) {
     short = `${short.slice(0, 39)}…`;
   }
   return { label, tier, short, detail, link };
+}
+
+// Source names and check results for the "Checked" line, e.g.
+// "AbuseIPDB ✓ (cached) · StopForumSpam ✗ failed · IP lists ✓".
+const SOURCE_KEYS = ["abuseipdb", "stopforumspam", "blocklists", "history"];
+const SOURCE_STATUSES = ["ok", "cached", "no_data", "failed"];
+
+// "✓", "✓ (cached)", "✗ failed"… An unknown value is shown as is.
+export function statusText(status) {
+  return SOURCE_STATUSES.includes(status)
+    ? i18n(`admin.vetter.sources.status_${status}`)
+    : status;
+}
+
+function sourcesLine(sources) {
+  if (!sources) {
+    return null;
+  }
+  return SOURCE_KEYS.filter((key) => sources[key])
+    .map((key) => `${i18n(`admin.vetter.sources.${key}`)} ${statusText(sources[key])}`)
+    .join(" · ");
+}
+
+// Sources that failed, for a clean row that was not fully checked.
+function failedSources(sources) {
+  return SOURCE_KEYS.filter((key) => sources?.[key] === "failed").map((key) =>
+    i18n(`admin.vetter.sources.${key}`)
+  );
 }
 
 function findingsFor(c) {
@@ -300,6 +328,10 @@ export default class VetterSignups extends Component {
       when: tinyAgo(c.created_at),
       whenTitle: new Date(c.created_at).toLocaleString(),
       history: this.historyLine(c),
+      checkedLine: sourcesLine(c.sources),
+      failedLabel: c.tier
+        ? null
+        : failedSources(c.sources).join(", ") || null,
       reviewUrl: c.state?.reviewable_id
         ? getURL(`/review/${c.state.reviewable_id}`)
         : null,
@@ -371,31 +403,27 @@ export default class VetterSignups extends Component {
     return { text, cls };
   }
 
-  // The full story, for the details row.
+  // The full story, for the details row: stages in order, joined by "→";
+  // things that happen together within a stage are joined by "·".
   historyLine(c) {
     const s = c.state || {};
     const t = (key, opts) => i18n(`admin.vetter.history.${key}`, opts);
-    const parts = [c.outcome];
-    if (s.review_status && s.review_status !== "pending") {
-      parts.push(
-        s.decided_by
+    const decision =
+      s.review_status && s.review_status !== "pending"
+        ? s.decided_by
           ? t(`${s.review_status}_by`, { username: s.decided_by })
           : t(s.review_status)
-      );
-    }
-    if (s.deleted) {
-      parts.push(t("deleted"));
-    }
-    if (s.blocked) {
-      parts.push(t("blocked"));
-    }
-    if (s.reported) {
-      parts.push(t("reported"));
-    }
-    if (s.sfs_reported) {
-      parts.push(t("sfs_reported"));
-    }
-    return parts.filter(Boolean).join(" · ");
+        : null;
+    const stages = [
+      [c.outcome],
+      [decision],
+      [s.deleted && t("deleted"), s.blocked && t("blocked")],
+      [s.reported && t("reported"), s.sfs_reported && t("sfs_reported")],
+    ];
+    return stages
+      .map((stage) => stage.filter(Boolean).join(" · "))
+      .filter(Boolean)
+      .join(" → ");
   }
 
   get canLoadMore() {
@@ -699,6 +727,16 @@ export default class VetterSignups extends Component {
                           ><strong>{{chip.label}}</strong>
                             {{chip.short}}</span>
                         {{/if}}
+                      {{else if item.failedLabel}}
+                        <span
+                          class="vetter-warn"
+                          title={{i18n
+                            "admin.vetter.signups_page.not_fully_checked_title"
+                          }}
+                        >⚠ {{i18n
+                            "admin.vetter.signups_page.not_fully_checked"
+                            sources=item.failedLabel
+                          }}</span>
                       {{else}}
                         <span class="vetter-dash">—</span>
                       {{/each}}
@@ -772,6 +810,12 @@ export default class VetterSignups extends Component {
                                 rel="noopener noreferrer"
                               >{{i18n "admin.vetter.signups_page.check_sfs"}}
                                 ↗</a></dd>
+                          {{/if}}
+                          {{#if item.checkedLine}}
+                            <dt>{{i18n
+                                "admin.vetter.signups_page.checked"
+                              }}</dt>
+                            <dd>{{item.checkedLine}}</dd>
                           {{/if}}
                           <dt>{{i18n
                               "admin.vetter.signups_page.what_happened"
