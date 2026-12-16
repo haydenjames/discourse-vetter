@@ -24,8 +24,6 @@ All notable changes to discourse-vetter. Versions follow [Semantic Versioning](h
 ### Fixed
 - On the Sign-ups tab, a sign-up from the last minute showed "just now" in the narrow When column, covering the ▸ button. It now shows "now".
 
-Thanks to Maddy097514 for the suggestions on [Meta](https://meta.discourse.org/t/discourse-vetter-vet-new-sign-ups-against-abuseipdb-stopforumspam-and-ip-blocklists/420019/2).
-
 ## [0.12.0] - 2026-12-14
 
 ### Added
