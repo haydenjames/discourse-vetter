@@ -290,6 +290,7 @@ module ::DiscourseVetter
               label: self.class.label_for(url),
               short: self.class.short_for(url),
               ip_related: true,
+              reason: "IP is on #{self.class.label_for(url)} (a #{tier} list)",
               detail: "listed on #{self.class.safe(url)}",
             )
           )

@@ -97,13 +97,11 @@ module ::DiscourseVetter
           entry = data[key]
           next unless entry.is_a?(Hash) && entry["appears"].to_i == 1
           confidence = entry["confidence"].to_f
-          tier =
-            ::DiscourseVetter.tier_for(
-              confidence,
-              review: SiteSetting.vetter_stopforumspam_review_confidence,
-              silence: SiteSetting.vetter_stopforumspam_silence_confidence,
-            )
+          review = SiteSetting.vetter_stopforumspam_review_confidence
+          silence = SiteSetting.vetter_stopforumspam_silence_confidence
+          tier = ::DiscourseVetter.tier_for(confidence, review: review, silence: silence)
           next if tier.nil?
+          threshold = tier == :silence ? silence : review
 
           matches << Match.new(
             source: "StopForumSpam",
@@ -112,6 +110,8 @@ module ::DiscourseVetter
             short: "#{entry["frequency"].to_i}× · #{confidence.round}%",
             link: key == "ip" ? "sfs_ip" : nil,
             ip_related: key == "ip",
+            reason:
+              "StopForumSpam #{label} confidence #{confidence.round}% reached the #{tier} threshold (#{threshold.to_f.round}%)",
             detail:
               "#{label} listed #{entry["frequency"].to_i} times, confidence #{confidence.round}%" \
                 "#{entry["lastseen"].present? ? ", last seen #{entry["lastseen"]}" : ""}",

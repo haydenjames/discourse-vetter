@@ -2,6 +2,11 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.14.0] - 2026-12-16
+
+### Added
+- **Reason for every flag:** the review note now starts with the rule that sent the sign-up to review, for example "Sent to review: data center or hosting IP, and data center sign-ups are set to be reviewed." or "Silenced and sent to review: AbuseIPDB score 90% reached the silence threshold (80%).". The Sign-ups tab shows the same reason as the first line of each row's details. Before, the note listed the facts but not which rule acted on them, which was confusing when every score was 0%. Sign-ups checked before this version have no reason line.
+
 ## [0.13.1] - 2026-12-15
 
 ### Changed

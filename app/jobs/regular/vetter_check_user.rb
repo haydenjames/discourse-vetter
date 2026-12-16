@@ -103,9 +103,15 @@ module ::Jobs
       return if vetted.matches.empty?
       return if reviewable.reviewable_notes.where("content LIKE ?", "#{NOTE_PREFIX}%").exists?
 
-      # "AbuseIPDB 100% from 132 reports (Hacking, Web Spam) · SFS IP 17× · 79% ·
-      # Network: Data Center · Datacamp Limited · US"
+      # "Sent to review: data center or hosting IP, and data center sign-ups are
+      # set to be reviewed. · AbuseIPDB 0% from 0 reports · Hosting Akamai ·
+      # Network: Data Center · Akamai Technologies, Inc. · DE"
       parts = []
+      reasons = vetted.matches.filter_map(&:reason).uniq
+      if reasons.any?
+        action = vetted.tier == :silence ? "Silenced and sent to review" : "Sent to review"
+        parts << "#{action}: #{reasons.join("; ")}."
+      end
       abuse = vetted.abuseipdb
       if abuse
         line = "AbuseIPDB #{abuse.score}% from #{abuse.total_reports} reports"

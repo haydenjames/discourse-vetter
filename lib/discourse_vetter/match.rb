@@ -9,8 +9,20 @@ module ::DiscourseVetter
   # link is "abuseipdb" or "sfs_ip" when there is a public page for the IP.
   # ip_related is false for matches about the email address, which are never
   # mentioned in AbuseIPDB reports.
+  # reason names the rule that fired, e.g. "AbuseIPDB score 21% reached the
+  # review threshold (20%)". Shown in the review note and on the Sign-ups tab.
   Match =
-    Struct.new(:source, :detail, :tier, :label, :short, :link, :ip_related, keyword_init: true) do
+    Struct.new(
+      :source,
+      :detail,
+      :tier,
+      :label,
+      :short,
+      :link,
+      :ip_related,
+      :reason,
+      keyword_init: true,
+    ) do
       def silence?
         tier == :silence
       end
@@ -28,7 +40,8 @@ module ::DiscourseVetter
           detail: detail,
           link: link,
           ip_related: ip_related != false,
-        }
+          reason: reason,
+        }.compact
       end
     end
 

@@ -187,6 +187,17 @@ function failedSources(sources) {
   );
 }
 
+// The rules that sent a sign-up to review, e.g. "Data center or hosting IP,
+// and data center sign-ups are set to be reviewed". Older checks have none.
+function reasonLine(findings) {
+  const reasons = [...new Set(findings.map((f) => f.reason).filter(Boolean))];
+  if (!reasons.length) {
+    return null;
+  }
+  const text = reasons.join("; ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function findingsFor(c) {
   if (c.findings?.length) {
     return c.findings;
@@ -323,6 +334,7 @@ export default class VetterSignups extends Component {
       chips: findings.slice(0, MAX_CHIPS),
       hiddenChips: Math.max(0, findings.length - MAX_CHIPS),
       detailFindings: findings.filter((f) => f.label !== "AbuseIPDB"),
+      reasonLine: reasonLine(findings),
       isExpanded: this.expanded.has(c.id),
       copied: this.copied === c.id,
       when: tinyAgo(c.created_at),
@@ -760,6 +772,10 @@ export default class VetterSignups extends Component {
                     <tr class="vetter-detail-row">
                       <td colspan="7">
                         <dl class="vetter-facts">
+                          {{#if item.reasonLine}}
+                            <dt>{{i18n "admin.vetter.signups_page.reason"}}</dt>
+                            <dd>{{item.reasonLine}}</dd>
+                          {{/if}}
                           {{#if item.hasScore}}
                             <dt>AbuseIPDB</dt>
                             <dd>

@@ -85,7 +85,8 @@ RSpec.describe Jobs::VetterCheckUser do
   end
 
   it "deletes rows older than 180 days" do
-    old = DiscourseVetter::Check.create!(username: "old", outcome: "clean", created_at: 181.days.ago)
+    old =
+      DiscourseVetter::Check.create!(username: "old", outcome: "clean", created_at: 181.days.ago)
     recent = DiscourseVetter::Check.create!(username: "new", outcome: "clean")
     Jobs::VetterCleanupChecks.new.execute({})
     expect(DiscourseVetter::Check.exists?(old.id)).to eq(false)
@@ -226,10 +227,39 @@ RSpec.describe Jobs::VetterCheckUser do
       notes = reviewable.reviewable_notes.pluck(:content)
       expect(notes.size).to eq(1)
       expect(notes.first).to start_with(
-        "Vetter: AbuseIPDB 40% from 1 reports (Web Spam, Brute-Force, Web App Attack)",
+        "Vetter: Sent to review: AbuseIPDB score 40% reached the review threshold " \
+          "(#{SiteSetting.vetter_abuseipdb_review_score}%). · " \
+          "AbuseIPDB 40% from 1 reports (Web Spam, Brute-Force, Web App Attack)",
       )
-      expect(notes.first.scan("AbuseIPDB").size).to eq(1)
+      expect(notes.first.scan("AbuseIPDB 40% from").size).to eq(1)
       expect(notes.first).to include("Network: Data Center · Vultr Holdings LLC · US")
+    end
+
+    it "names the data center rule when that is the only reason" do
+      SiteSetting.vetter_review_datacenter_ips = true
+      stub_abuseipdb(0, usage: "Data Center/Web Hosting/Transit", isp: "Akamai Technologies, Inc.")
+      described_class.new.execute(user_id: user.id)
+
+      note = ReviewableUser.find_by(target: user).reviewable_notes.pick(:content)
+      expect(note).to start_with(
+        "Vetter: Sent to review: data center or hosting IP, and data center sign-ups " \
+          "are set to be reviewed. · AbuseIPDB 0% from 1 reports",
+      )
+      expect(DiscourseVetter::Check.last.findings.first["reason"]).to eq(
+        "data center or hosting IP, and data center sign-ups are set to be reviewed",
+      )
+    end
+
+    it "says the account was silenced when a silence threshold fired" do
+      SiteSetting.vetter_abuseipdb_silence_score = 80
+      stub_abuseipdb(90)
+      described_class.new.execute(user_id: user.id)
+
+      note = ReviewableUser.find_by(target: user).reviewable_notes.pick(:content)
+      expect(note).to start_with(
+        "Vetter: Silenced and sent to review: AbuseIPDB score 90% reached the silence " \
+          "threshold (80%).",
+      )
     end
 
     it "adds no note in dry run" do

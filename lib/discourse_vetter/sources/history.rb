@@ -43,6 +43,7 @@ module ::DiscourseVetter
           label: "History",
           short: username,
           ip_related: true,
+          reason: "same #{what} as #{username}, an account staff deleted",
           detail:
             "#{what} used by #{username}, deleted by staff on #{row.created_at.to_date.iso8601}",
         )

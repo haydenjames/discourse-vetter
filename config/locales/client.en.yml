@@ -129,6 +129,7 @@ en:
           categories: "Reported for:"
           view_abuseipdb: "View on AbuseIPDB"
           check_sfs: "Check this IP on StopForumSpam"
+          reason: "Reason"
           what_happened: "What happened"
           checked: "Checked"
           not_fully_checked: "%{sources} failed"

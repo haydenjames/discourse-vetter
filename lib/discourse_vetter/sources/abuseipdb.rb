@@ -80,13 +80,11 @@ module ::DiscourseVetter
       def match_for(result)
         return nil if result.nil? || result.is_whitelisted
 
-        tier =
-          ::DiscourseVetter.tier_for(
-            result.score,
-            review: SiteSetting.vetter_abuseipdb_review_score,
-            silence: SiteSetting.vetter_abuseipdb_silence_score,
-          )
+        review = SiteSetting.vetter_abuseipdb_review_score
+        silence = SiteSetting.vetter_abuseipdb_silence_score
+        tier = ::DiscourseVetter.tier_for(result.score, review: review, silence: silence)
         return nil if tier.nil?
+        threshold = tier == :silence ? silence : review
 
         Match.new(
           source: "AbuseIPDB",
@@ -100,6 +98,7 @@ module ::DiscourseVetter
             end,
           link: "abuseipdb",
           ip_related: true,
+          reason: "AbuseIPDB score #{result.score}% reached the #{tier} threshold (#{threshold}%)",
           detail:
             "score #{result.score}%, #{result.total_reports} reports" \
               "#{result.usage_type.present? ? ", #{result.usage_type}" : ""}" \
@@ -132,6 +131,7 @@ module ::DiscourseVetter
               .presence || "data center",
           link: "abuseipdb",
           ip_related: true,
+          reason: "data center or hosting IP, and data center sign-ups are set to be reviewed",
           detail:
             "data center or hosting IP#{where.present? ? " (#{where})" : ""}, score #{result.score}%",
         )
