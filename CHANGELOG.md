@@ -2,6 +2,13 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.16.0] - 2026-12-18
+
+### Changed
+- **IP lists respect provider rate limits.** CrowdSec's free plan allows one download per integration every 24 hours, and Vetter could pull a list again sooner (after any edit on the IP lists tab, or when the daily job ran early), which got HTTP 429. Each list is now downloaded only when it is due: at most once every 24 hours (plus 10 minutes), checked hourly. Adding a list downloads only that list.
+- **HTTP 429 is "rate limited", not an error.** Vetter waits as long as the provider's Retry-After says (6 hours if it doesn't say, at most 2 days) and the Status tab shows the next try time.
+- If a download fails, the previous copy of a list is now kept for 7 days instead of 3.
+
 ## [0.15.0] - 2026-12-17
 
 ### Fixed

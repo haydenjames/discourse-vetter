@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and reports confirmed spammers to AbuseIPDB and StopForumSpam.
-# version: 0.15.0
+# version: 0.16.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -177,7 +177,7 @@ after_initialize do
   end
 
   # Download blocklists right away when the list of URLs changes.
-  on(:site_setting_changed) do |name, _old, _new|
+  on(:site_setting_changed) do |name, old_value, new_value|
     watched = %w[
       vetter_silence_blocklist_urls
       vetter_review_blocklist_urls
@@ -186,8 +186,23 @@ after_initialize do
     next if watched.exclude?(name.to_s)
     next unless SiteSetting.vetter_enabled && SiteSetting.vetter_blocklists_enabled
 
+    # Download only what the change needs: newly added lists, or lists that are
+    # due when blocklists are switched on. Re-downloading every list on each
+    # edit would break limits such as CrowdSec's one pull per 24 hours.
     # A short delay lets Sidekiq see the new setting value first.
-    Jobs.enqueue_in(10.seconds, :vetter_refresh_blocklists)
+    if name.to_s == "vetter_blocklists_enabled"
+      Jobs.enqueue_in(10.seconds, :vetter_refresh_blocklists)
+    else
+      split = ->(v) { v.to_s.split("|").map(&:strip).reject(&:blank?) }
+      added = split.call(new_value) - split.call(old_value)
+      if added.any?
+        Jobs.enqueue_in(
+          10.seconds,
+          :vetter_refresh_blocklists,
+          list_ids: added.map { |url| ::DiscourseVetter::Sources::Blocklists.url_id(url) },
+        )
+      end
+    end
   end
 
   add_to_serializer(:admin_detailed_user, :vetter_matches) do

@@ -5,15 +5,21 @@ require "ipaddr"
 module ::DiscourseVetter
   module Sources
     # Downloadable IP/CIDR blocklists (Spamhaus DROP, CrowdSec raw IP lists,
-    # FireHOL, ...). Lists are downloaded once a day, merged into sorted,
+    # FireHOL, ...). Each list is downloaded about once a day (never sooner
+    # than MIN_INTERVAL after the last good download), merged into sorted,
     # non-overlapping ranges and stored in Redis. Sign-ups are checked locally
     # with a binary search; parsed lists are cached in memory per process.
     class Blocklists
       TIMEOUT = 20
       MAX_BYTES = 20 * 1024 * 1024
       MAX_ENTRIES = 500_000
-      # Keep a list for 3 days, so one failed daily download doesn't empty it.
-      TTL = 3.days.to_i
+      # Keep a list for 7 days, so a few failed downloads don't empty it.
+      TTL = 7.days.to_i
+      # CrowdSec's free plan allows one download per integration every 24 hours.
+      # Waiting a little longer keeps every list inside that limit.
+      MIN_INTERVAL = 24.hours + 10.minutes
+      # When a provider answers 429 without saying how long to wait.
+      DEFAULT_BACKOFF = 6.hours
 
       class TooLargeError < StandardError
       end
@@ -22,6 +28,15 @@ module ::DiscourseVetter
       end
 
       class DownloadError < StandardError
+      end
+
+      class RateLimitedError < StandardError
+        attr_reader :retry_at
+
+        def initialize(retry_at)
+          @retry_at = retry_at
+          super("rate limited")
+        end
       end
 
       @cache = {}
@@ -53,6 +68,35 @@ module ::DiscourseVetter
           urls.to_h { |url| [url, refresh_url!(url)] }
         end
 
+        # Download only the lists that are due: never downloaded, last good
+        # download at least MIN_INTERVAL ago, and not waiting out a rate limit.
+        # `only` limits it to some of the configured URLs. Each list is checked
+        # and downloaded under a lock, so two jobs never pull the same list at
+        # once. Returns { url => range count or nil } for the lists it tried.
+        def refresh_due!(now: Time.zone.now, only: nil)
+          targets = only ? urls & Array(only) : urls
+          targets.each_with_object({}) do |url, result|
+            DistributedMutex.synchronize("vetter-blocklist-#{url_id(url)}", validity: 5.minutes) do
+              result[url] = refresh_url!(url) if due?(url, now)
+            end
+          end
+        end
+
+        def due?(url, now = Time.zone.now)
+          st = status(url)
+          return true if st.blank?
+          retry_at = parse_time(st["retry_at"])
+          return false if retry_at && retry_at > now
+          downloaded_at = parse_time(st["downloaded_at"])
+          downloaded_at.nil? || downloaded_at + MIN_INTERVAL <= now
+        end
+
+        def parse_time(value)
+          value.present? ? Time.zone.parse(value.to_s) : nil
+        rescue ArgumentError
+          nil
+        end
+
         def refresh_url!(url)
           validate_url!(url)
           body = download(url)
@@ -66,6 +110,16 @@ module ::DiscourseVetter
           end
           record_status(url, entries: count)
           count
+        rescue RateLimitedError => e
+          Rails.logger.warn(
+            "[discourse-vetter] blocklist #{safe(url)} rate limited until #{e.retry_at.utc.iso8601}",
+          )
+          record_status(
+            url,
+            error: "rate limited by the list provider, next try after #{e.retry_at.utc.strftime("%Y-%m-%d %H:%M")} UTC",
+            retry_at: e.retry_at,
+          )
+          nil
         rescue TooLargeError
           Rails.logger.warn(
             "[discourse-vetter] blocklist #{safe(url)} is larger than 20 MB, skipped",
@@ -98,11 +152,12 @@ module ::DiscourseVetter
           nil
         end
 
-        def record_status(url, entries: nil, error: nil)
+        def record_status(url, entries: nil, error: nil, retry_at: nil)
           now = Time.zone.now.iso8601
           data = status(url) || {}
           data["attempted_at"] = now
           data["error"] = error
+          data["retry_at"] = retry_at&.iso8601
           if error.nil?
             data["entries"] = entries
             data["downloaded_at"] = now
@@ -144,8 +199,31 @@ module ::DiscourseVetter
               body << chunk
             end
 
+          raise RateLimitedError.new(retry_at_for(response)) if response.status == 429
           raise DownloadError, "returned HTTP #{response.status}" unless response.status == 200
           body
+        end
+
+        # When to try again after a 429: the provider's Retry-After (seconds or
+        # an HTTP date) if given, otherwise DEFAULT_BACKOFF, kept between 1
+        # minute and 2 days from now. due? separately waits MIN_INTERVAL after
+        # the last good download, so the later of the two applies.
+        def retry_at_for(response, now: Time.zone.now)
+          header = response.headers && response.headers["Retry-After"]
+          at =
+            if header.to_s.strip.match?(/\A\d+\z/)
+              now + header.to_i.seconds
+            elsif header.present?
+              begin
+                Time.httpdate(header.to_s.strip).in_time_zone
+              rescue ArgumentError
+                nil
+              end
+            end
+          at ||= now + DEFAULT_BACKOFF
+          at = [at, now + 2.days].min
+          at = [at, now + 1.minute].max
+          at
         end
 
         # Accepts plain text (one IP/CIDR per line, ; # or // comments) and
@@ -224,6 +302,12 @@ module ::DiscourseVetter
 
         def clear_cache!
           @cache_mutex.synchronize { @cache.clear }
+        end
+
+        # A short fingerprint of a list URL, used to name lists in job arguments
+        # so credentials in the URL are never stored with the job.
+        def url_id(url)
+          Digest::SHA1.hexdigest(url)[0, 16]
         end
 
         def key(url)

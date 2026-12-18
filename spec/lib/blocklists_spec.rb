@@ -94,9 +94,69 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
 
       described_class.refresh!
       status = described_class.status(url)
-      expect(status["error"]).to eq("returned HTTP 429")
+      expect(status["error"]).to start_with("rate limited by the list provider, next try after")
+      expect(status["retry_at"]).to be_present
       expect(status["entries"]).to eq(2)
       expect(status["downloaded_at"]).to eq(downloaded_at)
+    end
+
+    it "waits as long as Retry-After says after a 429" do
+      freeze_time Time.utc(2026, 12, 18, 12, 0, 0)
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        status: 429,
+        headers: {
+          "Retry-After" => "7200",
+        },
+      )
+      url = described_class.urls.first
+      described_class.refresh!
+      expect(Time.zone.parse(described_class.status(url)["retry_at"])).to eq_time(2.hours.from_now)
+      expect(described_class.due?(url)).to eq(false)
+      expect(described_class.due?(url, 2.hours.from_now + 1.second)).to eq(true)
+    end
+
+    it "backs off for 6 hours when a 429 has no Retry-After" do
+      freeze_time Time.utc(2026, 12, 18, 12, 0, 0)
+      stub_request(:get, "https://lists.example.com/raw").to_return(status: 429)
+      url = described_class.urls.first
+      described_class.refresh!
+      expect(Time.zone.parse(described_class.status(url)["retry_at"])).to eq_time(6.hours.from_now)
+    end
+
+    it "downloads a list again only once it is due" do
+      freeze_time
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        status: 200,
+        body: "198.51.100.0/24\n",
+      )
+      expect(described_class.refresh_due!.values).to eq([1])
+      expect(described_class.refresh_due!).to eq({})
+      expect(described_class.refresh_due!(now: 23.hours.from_now)).to eq({})
+      expect(described_class.refresh_due!(now: 25.hours.from_now).values).to eq([1])
+      expect(a_request(:get, "https://lists.example.com/raw")).to have_been_made.twice
+    end
+
+    it "does not retry while a rate limit is in effect" do
+      freeze_time
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        { status: 429, headers: { "Retry-After" => "3600" } },
+        { status: 200, body: "198.51.100.0/24\n" },
+      )
+      described_class.refresh_due!
+      expect(described_class.refresh_due!(now: 30.minutes.from_now)).to eq({})
+      expect(described_class.refresh_due!(now: 61.minutes.from_now).values).to eq([1])
+    end
+
+    it "does not download a re-added list again before it is due" do
+      freeze_time
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        status: 200,
+        body: "198.51.100.0/24\n",
+      )
+      url = described_class.urls.first
+      expect(described_class.refresh_due!(only: [url]).values).to eq([1])
+      expect(described_class.refresh_due!(only: [url])).to eq({})
+      expect(a_request(:get, "https://lists.example.com/raw")).to have_been_made.once
     end
 
     it "never shows credentials in match details" do
@@ -191,11 +251,48 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
       Jobs::VetterRefreshBlocklists.new.execute({})
     end
 
-    it "refreshes daily when enabled" do
+    it "downloads the lists that are due on the scheduled run" do
       SiteSetting.vetter_enabled = true
       SiteSetting.vetter_blocklists_enabled = true
-      described_class.expects(:refresh!).once
+      described_class.expects(:refresh_due!).once
       Jobs::VetterRefreshBlocklistsDaily.new.execute({})
+    end
+
+    it "downloads only the given lists when called with list ids" do
+      SiteSetting.vetter_enabled = true
+      SiteSetting.vetter_blocklists_enabled = true
+      SiteSetting.vetter_silence_blocklist_urls =
+        "https://lists.example.com/a|https://lists.example.com/b"
+      described_class.expects(:refresh_due!).with(only: ["https://lists.example.com/b"]).once
+      Jobs::VetterRefreshBlocklists.new.execute(
+        list_ids: [described_class.url_id("https://lists.example.com/b")],
+      )
+    end
+
+    it "does nothing when the lists it was given were removed meanwhile" do
+      SiteSetting.vetter_enabled = true
+      SiteSetting.vetter_blocklists_enabled = true
+      described_class.expects(:refresh_due!).never
+      Jobs::VetterRefreshBlocklists.new.execute(list_ids: ["0000000000000000"])
+    end
+
+    it "queues only newly added lists when the list setting changes" do
+      SiteSetting.vetter_enabled = true
+      SiteSetting.vetter_blocklists_enabled = true
+      SiteSetting.vetter_silence_blocklist_urls = "https://lists.example.com/a"
+      Jobs.run_later!
+      expect_enqueued_with(
+        job: :vetter_refresh_blocklists,
+        args: {
+          list_ids: [described_class.url_id("https://lists.example.com/b")],
+        },
+      ) do
+        SiteSetting.vetter_silence_blocklist_urls =
+          "https://lists.example.com/a|https://lists.example.com/b"
+      end
+      expect_not_enqueued_with(job: :vetter_refresh_blocklists) do
+        SiteSetting.vetter_silence_blocklist_urls = "https://lists.example.com/a"
+      end
     end
   end
 end

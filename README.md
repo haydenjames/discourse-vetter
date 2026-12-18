@@ -30,7 +30,7 @@ These numbers will be updated as the plugin runs longer.
 |---|---|---|
 | **AbuseIPDB** | The sign-up IP's abuse confidence score, and optionally whether it's a data center or hosting IP | Free API key |
 | **StopForumSpam** | The sign-up **email** (sent only as an MD5 hash) and IP against a database of known forum spammers | Nothing |
-| **IP blocklists** | The sign-up IP against downloaded lists, refreshed daily and checked locally. Defaults to Spamhaus DROP; also works with CrowdSec "Raw IP List" URLs, FireHOL lists or any list with one IP or CIDR per line | Nothing |
+| **IP blocklists** | The sign-up IP against downloaded lists, each refreshed about once a day and checked locally. Defaults to Spamhaus DROP; also works with CrowdSec "Raw IP List" URLs, FireHOL lists or any list with one IP or CIDR per line | Nothing |
 | **IP history** | Whether the sign-up IP was used by an account that staff deleted in the last 180 days (configurable), from Discourse's own logs. IPv6 addresses match anywhere in the same /64 | Nothing |
 
 Each source can be switched on or off. The staff log and review note say exactly which source matched, at which tier and why, for example `StopForumSpam (silence): email listed 14 times, confidence 96%`.
@@ -202,7 +202,7 @@ For sites behind Cloudflare, Vetter can keep a **Cloudflare IP list** in sync wi
 
 ## Blocklists
 
-On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded once a day (and right away when you change the setting), stored as ranges, and checked locally on sign-up. If a download fails, the previous copy is kept for up to 3 days.
+On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded about once a day (at most once every 24 hours; a list you add is downloaded right away), stored as ranges, and checked locally on sign-up. Editing the setting only downloads lists you added, not every list again. If a download fails, the previous copy is kept for up to 7 days.
 
 Only public `http`/`https` URLs are allowed (internal and private addresses are refused), and downloads stop at 20 MB. Redirects are not followed, so use the list's direct URL.
 
@@ -218,7 +218,7 @@ Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before
 
 The password is never shown in logs or on the Status tab, but Discourse stores list settings as plain text and shows them to admins in the settings, so use an integration credential created just for this.
 
-On CrowdSec's free plan an integration may be downloaded **once every 24 hours**; faster pulls get HTTP 429. The plugin's daily download fits this, and on a 429 it keeps the previous copy. Use one integration per forum, and don't point a test site at the same integration.
+On CrowdSec's free plan an integration may be downloaded **once every 24 hours**; faster pulls get HTTP 429. The plugin downloads each list at most once every 24 hours. If a provider still answers 429, it keeps the previous copy and waits as long as the provider asks (6 hours if it doesn't say) before trying again; the Status tab shows when. Use one integration per forum, and don't point a test site at the same integration.
 
 ## Settings
 
