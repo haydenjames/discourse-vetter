@@ -364,7 +364,7 @@ RSpec.describe DiscourseVetter::CloudflareSync do
   end
 
   it "never breaks Delete spammer when Cloudflare is down" do
-    stub_request(:any, /cloudflare/).to_raise(Excon::Error::Socket.new(StandardError.new("down")))
+    stub_request(:any, /cloudflare/).to_raise(SocketError.new("down"))
     Jobs.run_immediately!
     admin = Fabricate(:admin)
     spammer = Fabricate(:user, ip_address: "198.51.100.77")

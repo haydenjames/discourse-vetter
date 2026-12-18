@@ -131,20 +131,18 @@ module ::DiscourseVetter
         def download(url)
           body = +""
           response =
-            Excon.get(
+            Http.request(
+              :get,
               url,
-              connect_timeout: TIMEOUT,
-              read_timeout: TIMEOUT,
-              write_timeout: TIMEOUT,
               headers: {
                 "User-Agent" => "discourse-vetter",
               },
-              response_block:
-                lambda do |chunk, _remaining, _total|
-                  raise TooLargeError if body.bytesize + chunk.bytesize > MAX_BYTES
-                  body << chunk
-                end,
-            )
+              timeout: TIMEOUT,
+              max_bytes: MAX_BYTES,
+            ) do |chunk|
+              raise TooLargeError if body.bytesize + chunk.bytesize > MAX_BYTES
+              body << chunk
+            end
 
           raise DownloadError, "returned HTTP #{response.status}" unless response.status == 200
           body

@@ -125,7 +125,7 @@ RSpec.describe "Vetter 0.13.0", type: :request do
 
     it "marks AbuseIPDB as failed when it errors, and still lets the sign-up through" do
       SiteSetting.vetter_abuseipdb_cache_hours = 0
-      stub_request(:get, %r{api\.abuseipdb\.com/api/v2/check}).to_raise(Excon::Error::Timeout)
+      stub_request(:get, %r{api\.abuseipdb\.com/api/v2/check}).to_raise(Net::OpenTimeout)
       stub_request(:get, /api\.stopforumspam\.org/).to_return(
         status: 200,
         body: { success: 1, ip: { appears: 0 } }.to_json,

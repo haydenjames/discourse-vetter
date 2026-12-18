@@ -30,7 +30,8 @@ module ::DiscourseVetter
       # and IP together. Returns true on success (HTTP 200); fails closed.
       def report(username:, email:, ip:, evidence:)
         response =
-          Excon.post(
+          Http.request(
+            :post,
             ADD_URL,
             body:
               URI.encode_www_form(
@@ -43,9 +44,7 @@ module ::DiscourseVetter
             headers: {
               "Content-Type" => "application/x-www-form-urlencoded",
             },
-            connect_timeout: TIMEOUT,
-            read_timeout: TIMEOUT,
-            write_timeout: TIMEOUT,
+            timeout: TIMEOUT,
           )
         return true if response.status == 200
 
@@ -72,15 +71,14 @@ module ::DiscourseVetter
         @status = "failed"
 
         response =
-          Excon.get(
+          Http.request(
+            :get,
             API_URL,
             query: query,
             headers: {
               "Accept" => "application/json",
             },
-            connect_timeout: TIMEOUT,
-            read_timeout: TIMEOUT,
-            write_timeout: TIMEOUT,
+            timeout: TIMEOUT,
           )
 
         unless response.status == 200

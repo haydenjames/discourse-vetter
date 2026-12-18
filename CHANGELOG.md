@@ -2,6 +2,12 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.15.0] - 2026-12-17
+
+### Fixed
+- **Works on the latest Discourse again.** Discourse removed the Excon HTTP library on 2026-12-16 (latest / tests-passed), so every AbuseIPDB, StopForumSpam, blocklist and Cloudflare request failed with "uninitialized constant Excon". All outbound requests now go through Discourse's own `FinalDestination::HTTP` client, which also blocks internal addresses, enforces TLS verification and applies core's time and size limits. Works on both the ESR and latest.
+- Credentials in a blocklist URL (`https://user:pass@host/...`, as CrowdSec raw IP lists use) are still sent as HTTP Basic auth, and are never shown in error messages.
+
 ## [0.14.0] - 2026-12-16
 
 ### Added

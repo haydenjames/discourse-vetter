@@ -2,7 +2,7 @@
 
 # name: discourse-vetter
 # about: (Beta) Vets new sign-ups against AbuseIPDB, StopForumSpam and IP blocklists, and reports confirmed spammers to AbuseIPDB and StopForumSpam.
-# version: 0.14.0
+# version: 0.15.0
 # authors: Hayden James
 # url: https://github.com/haydenjames/discourse-vetter
 # required_version: 2026.7.0
@@ -25,6 +25,7 @@ module ::DiscourseVetter
 end
 
 after_initialize do
+  require_relative "lib/discourse_vetter/http"
   require_relative "lib/discourse_vetter/ip_filter"
   require_relative "lib/discourse_vetter/match"
   require_relative "lib/discourse_vetter/presets"

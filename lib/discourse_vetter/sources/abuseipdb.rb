@@ -146,16 +146,15 @@ module ::DiscourseVetter
         @status = "failed"
 
         response =
-          Excon.get(
+          Http.request(
+            :get,
             "#{BASE_URL}/check",
             query: {
               ipAddress: ip,
               maxAgeInDays: max_age_days,
             },
             headers: headers,
-            connect_timeout: TIMEOUT,
-            read_timeout: TIMEOUT,
-            write_timeout: TIMEOUT,
+            timeout: TIMEOUT,
           )
 
         record_quota(response)
@@ -192,7 +191,8 @@ module ::DiscourseVetter
 
       def report(ip, categories:, comment:)
         response =
-          Excon.post(
+          Http.request(
+            :post,
             "#{BASE_URL}/report",
             body:
               URI.encode_www_form(
@@ -201,9 +201,7 @@ module ::DiscourseVetter
                 comment: comment,
               ),
             headers: headers.merge("Content-Type" => "application/x-www-form-urlencoded"),
-            connect_timeout: TIMEOUT,
-            read_timeout: TIMEOUT,
-            write_timeout: TIMEOUT,
+            timeout: TIMEOUT,
           )
 
         return true if response.status == 200
@@ -223,7 +221,8 @@ module ::DiscourseVetter
       # Uses the separate /reports endpoint (its own daily limit); fails open.
       def categories_for(ip, max_age_days)
         response =
-          Excon.get(
+          Http.request(
+            :get,
             "#{BASE_URL}/reports",
             query: {
               ipAddress: ip,
@@ -232,9 +231,7 @@ module ::DiscourseVetter
               page: 1,
             },
             headers: headers,
-            connect_timeout: TIMEOUT,
-            read_timeout: TIMEOUT,
-            write_timeout: TIMEOUT,
+            timeout: TIMEOUT,
           )
         return [] unless response.status == 200
 

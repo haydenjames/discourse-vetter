@@ -308,20 +308,19 @@ module ::DiscourseVetter
       tries = 0
       loop do
         tries += 1
-        options = {
-          method: method,
-          headers: {
-            "Authorization" => "Bearer #{SiteSetting.vetter_cloudflare_api_token}",
-            "Content-Type" => "application/json",
-            "Accept" => "application/json",
-          },
-          connect_timeout: TIMEOUT,
-          read_timeout: TIMEOUT,
-          write_timeout: TIMEOUT,
-        }
-        options[:query] = query if query
-        options[:body] = body.to_json if body
-        response = Excon.new("#{API}#{path}").request(**options)
+        response =
+          Http.request(
+            method.to_s.downcase.to_sym,
+            "#{API}#{path}",
+            query: query,
+            body: body&.to_json,
+            headers: {
+              "Authorization" => "Bearer #{SiteSetting.vetter_cloudflare_api_token}",
+              "Content-Type" => "application/json",
+              "Accept" => "application/json",
+            },
+            timeout: TIMEOUT,
+          )
 
         if (response.status == 429 || response.status >= 500) && tries < MAX_TRIES
           wait = response.headers["Retry-After"].to_i
@@ -338,8 +337,9 @@ module ::DiscourseVetter
       end
     rescue JSON::ParserError
       raise Error, "Cloudflare returned an unreadable response"
-    rescue Excon::Error => e
-      raise Error, "Could not reach Cloudflare (#{e.class.name.demodulize})"
+    rescue Http::Error, FinalDestination::SSRFError => e
+      name = e.is_a?(Http::Error) ? e.message.split(":").first : e.class.name.demodulize
+      raise Error, "Could not reach Cloudflare (#{name})"
     end
 
     def pause(seconds)
