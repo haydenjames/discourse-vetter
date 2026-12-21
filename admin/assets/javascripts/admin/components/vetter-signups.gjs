@@ -61,6 +61,11 @@ export function abuseipdbUrl(ip) {
   return `https://www.abuseipdb.com/check/${encodeURIComponent(ip)}`;
 }
 
+// Opens the IP check on vetter.sh with the address filled in.
+export function vetterUrl(ip) {
+  return `https://vetter.sh/?ip=${encodeURIComponent(ip)}#check`;
+}
+
 export function sfsUrl(ip) {
   return `https://www.stopforumspam.com/ipcheck/${encodeURIComponent(ip)}`;
 }
@@ -161,7 +166,13 @@ export function legacyFinding(text) {
 
 // Source names and check results for the "Checked" line, e.g.
 // "AbuseIPDB ✓ (cached) · StopForumSpam ✗ failed · IP lists ✓".
-const SOURCE_KEYS = ["abuseipdb", "stopforumspam", "blocklists", "history"];
+const SOURCE_KEYS = [
+  "abuseipdb",
+  "vetter",
+  "stopforumspam",
+  "blocklists",
+  "history",
+];
 const SOURCE_STATUSES = ["ok", "cached", "no_data", "failed"];
 
 // "✓", "✓ (cached)", "✗ failed"… An unknown value is shown as is.
@@ -307,7 +318,9 @@ export default class VetterSignups extends Component {
           ? abuseipdbUrl(ip)
           : ip && f.link === "sfs_ip"
             ? sfsUrl(ip)
-            : null,
+            : ip && f.link === "vetter"
+              ? vetterUrl(ip)
+              : null,
       tierClass: f.tier === "silence" ? "--silence" : "--review",
     }));
     const score = c.abuseipdb_score;
@@ -330,10 +343,17 @@ export default class VetterSignups extends Component {
             : "--low",
       abuseipdbUrl: ip ? abuseipdbUrl(ip) : null,
       sfsUrl: ip ? sfsUrl(ip) : null,
+      vetterUrl: ip ? vetterUrl(ip) : null,
+      vetterLine: this.vetterLine(c, findings),
+      sfsLine: this.sfsLine(c, findings),
       reportsLine: this.reportsLine(c),
       chips: findings.slice(0, MAX_CHIPS),
       hiddenChips: Math.max(0, findings.length - MAX_CHIPS),
-      detailFindings: findings.filter((f) => f.label !== "AbuseIPDB"),
+      // AbuseIPDB, Vetter and the StopForumSpam IP result have rows of their own.
+      detailFindings: findings.filter(
+        (f) =>
+          f.label !== "AbuseIPDB" && f.source !== "Vetter" && f.link !== "sfs_ip"
+      ),
       reasonLine: reasonLine(findings),
       isExpanded: this.expanded.has(c.id),
       copied: this.copied === c.id,
@@ -348,6 +368,58 @@ export default class VetterSignups extends Component {
         ? getURL(`/review/${c.state.reviewable_id}`)
         : null,
     };
+  }
+
+  // "Listed: seen 3,682 times · wordpress, bot · last seen 2h ago",
+  // "Not listed", or null when this sign-up wasn't checked against Vetter.
+  vetterLine(c, findings) {
+    const t = (key, opts) => i18n(`admin.vetter.signups_page.${key}`, opts);
+    const f = findings.find((x) => x.source === "Vetter");
+    if (f) {
+      const d = f.data || {};
+      const parts = [];
+      if (d.hits) {
+        parts.push(t("vetter_hits", { count: d.hits.toLocaleString() }));
+      }
+      if (d.categories?.length) {
+        parts.push(d.categories.join(", "));
+      }
+      const ago = d.last_seen ? shortAgo(d.last_seen) : null;
+      if (ago) {
+        parts.push(t("vetter_last_seen", { ago }));
+      }
+      return parts.length
+        ? `${t("listed")}: ${parts.join(" · ")}.`
+        : `${t("listed")}.`;
+    }
+    const status = c.sources?.vetter;
+    if (!status) {
+      return null;
+    }
+    if (status === "no_data") {
+      return `${statusText(status)}.`;
+    }
+    if (status === "failed") {
+      return `${t("check_failed")}.`;
+    }
+    return `${t("not_listed")}.`;
+  }
+
+  // "IP listed 3 times, confidence 40%, …" or "Not listed". null for older
+  // checks that don't record whether StopForumSpam was asked about the IP.
+  sfsLine(c, findings) {
+    const f = findings.find((x) => x.link === "sfs_ip");
+    if (f) {
+      return `${f.detail}.`;
+    }
+    const status = c.sources?.stopforumspam;
+    if (status === "ok" || status === "cached") {
+      return `${i18n("admin.vetter.signups_page.not_listed")}.`;
+    }
+    if (status === "failed") {
+      return `${i18n("admin.vetter.signups_page.check_failed")}.`;
+    }
+    return null;
   }
 
   reportsLine(c) {
@@ -713,6 +785,21 @@ export default class VetterSignups extends Component {
                                       }}
                                       ↗</a></dd>
                                 {{/if}}
+                                {{#if item.vetterLine}}
+                                  <dt>Vetter</dt>
+                                  <dd>{{item.vetterLine}}
+                                    {{#if item.vetterUrl}}
+                                      ·
+                                      <a
+                                        href={{item.vetterUrl}}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                      >{{i18n
+                                          "admin.vetter.signups_page.view_vetter"
+                                        }}
+                                        ↗</a>
+                                    {{/if}}</dd>
+                                {{/if}}
                               </dl>
                             </div>
                           </:content>
@@ -794,7 +881,22 @@ export default class VetterSignups extends Component {
                                   target="_blank"
                                   rel="noopener noreferrer"
                                 >{{i18n
-                                    "admin.vetter.signups_page.view_abuseipdb"
+                                    "admin.vetter.signups_page.see_current"
+                                  }}
+                                  ↗</a>
+                              {{/if}}
+                            </dd>
+                          {{/if}}
+                          {{#if item.vetterLine}}
+                            <dt>Vetter</dt>
+                            <dd>{{item.vetterLine}}
+                              {{#if item.vetterUrl}}
+                                <a
+                                  href={{item.vetterUrl}}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >{{i18n
+                                    "admin.vetter.signups_page.see_current"
                                   }}
                                   ↗</a>
                               {{/if}}
@@ -820,11 +922,15 @@ export default class VetterSignups extends Component {
                           {{/if}}
                           {{#if item.sfsUrl}}
                             <dt>StopForumSpam</dt>
-                            <dd><a
+                            <dd>{{#if item.sfsLine}}{{item.sfsLine}} {{/if}}<a
                                 href={{item.sfsUrl}}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                              >{{i18n "admin.vetter.signups_page.check_sfs"}}
+                              >{{if
+                                  item.sfsLine
+                                  (i18n "admin.vetter.signups_page.see_current")
+                                  (i18n "admin.vetter.signups_page.check_sfs")
+                                }}
                                 ↗</a></dd>
                           {{/if}}
                           {{#if item.checkedLine}}

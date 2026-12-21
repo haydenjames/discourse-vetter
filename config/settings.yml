@@ -104,7 +104,7 @@ discourse_vetter:
     client: false
     area: "vetter_blocklists"
   vetter_review_blocklist_urls:
-    default: ""
+    default: "https://vetter.sh/lists/vetter-all-7d.txt"
     type: list
     list_type: simple
     client: false

@@ -8,7 +8,7 @@ A Discourse plugin that vets every new sign-up against several spam and abuse so
 
 Spam accounts usually come from IP addresses and email addresses that other sites have already reported. discourse-vetter checks each new account in the background and, if any enabled source flags it, logs it, sends it to the review queue, or silences it. It works alongside Akismet, Discourse AI spam detection and the built-in new-user limits, and catches spammers at sign-up instead of after their first post.
 
-> discourse-vetter uses AbuseIPDB, StopForumSpam, Spamhaus, Cloudflare and any IP blocklist you configure. It is not affiliated with or endorsed by any of them.
+> discourse-vetter uses AbuseIPDB, StopForumSpam, Spamhaus, Cloudflare and any IP blocklist you configure. It is not affiliated with or endorsed by any of them. The default review list, [Vetter](https://vetter.sh), is run by the same author.
 
 ## Early results
 
@@ -30,7 +30,7 @@ These numbers will be updated as the plugin runs longer.
 |---|---|---|
 | **AbuseIPDB** | The sign-up IP's abuse confidence score, and optionally whether it's a data center or hosting IP | Free API key |
 | **StopForumSpam** | The sign-up **email** (sent only as an MD5 hash) and IP against a database of known forum spammers | Nothing |
-| **IP blocklists** | The sign-up IP against downloaded lists, each refreshed about once a day and checked locally. Defaults to Spamhaus DROP; also works with CrowdSec "Raw IP List" URLs, FireHOL lists or any list with one IP or CIDR per line | Nothing |
+| **IP blocklists** | The sign-up IP against downloaded lists, each refreshed about once a day and checked locally. Defaults to Spamhaus DROP (silence) and the [Vetter](https://vetter.sh) 7-day list (review); also works with CrowdSec "Raw IP List" URLs, FireHOL lists or any list with one IP or CIDR per line | Nothing |
 | **IP history** | Whether the sign-up IP was used by an account that staff deleted in the last 180 days (configurable), from Discourse's own logs. IPv6 addresses match anywhere in the same /64 | Nothing |
 
 Each source can be switched on or off. The staff log and review note say exactly which source matched, at which tier and why, for example `StopForumSpam (silence): email listed 14 times, confidence 96%`.
@@ -45,7 +45,7 @@ Each source can be switched on or off. The staff log and review note say exactly
   |---|---|---|---|
   | **Review** | ≥ 20 | ≥ 30 | Added to the **review queue**. The user can still post. |
   | **Silence** | ≥ 80 | ≥ 80 | **Silenced** and added to the review queue. Approving lifts the silence; rejecting deletes the account. |
-  | IP list hit | | | Depends on the list: **silence lists** (Spamhaus DROP by default) or **review lists** (for broader lists such as CrowdSec or FireHOL) |
+  | IP list hit | | | Depends on the list: **silence lists** (Spamhaus DROP by default) or **review lists** (the Vetter 7-day list by default, and broader lists such as CrowdSec or FireHOL) |
   | IP history | | | **Review**: the IP was used by an account that staff deleted in the last 180 days (on by default; the number of days is a setting). For IPv6, any address in the same /64 counts, since one connection usually gets a whole /64. Discourse logs the deleted account's last-used IP, so a return from a different IP isn't matched. |
   | Data center IP | | | **Review**: AbuseIPDB classes the IP as data center or hosting, such as Vultr, DigitalOcean or AWS (off by default) |
 
@@ -202,13 +202,19 @@ For sites behind Cloudflare, Vetter can keep a **Cloudflare IP list** in sync wi
 
 ## Blocklists
 
-On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (for broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded about once a day (at most once every 24 hours; a list you add is downloaded right away), stored as ranges, and checked locally on sign-up. Editing the setting only downloads lists you added, not every list again. If a download fails, the previous copy is kept for up to 7 days.
+On the **IP lists** tab there are two list settings: `vetter silence blocklist urls` (Spamhaus DROP by default, which lists criminal networks) and `vetter review blocklist urls` (the [Vetter](https://vetter.sh) 7-day list by default, and broader lists such as CrowdSec raw IP lists or FireHOL). Each takes one URL per entry. Each list is downloaded about once a day (at most once every 24 hours; a list you add is downloaded right away), stored as ranges, and checked locally on sign-up. Editing the setting only downloads lists you added, not every list again. If a download fails, the previous copy is kept for up to 7 days.
 
 Only public `http`/`https` URLs are allowed (internal and private addresses are refused), and downloads stop at 20 MB. Redirects are not followed, so use the list's direct URL.
 
 Supported formats: one IP or CIDR per line (with `;`, `#` or `//` comments), and Spamhaus-style NDJSON (`{"cidr": "..."}` per line). URLs with credentials, such as CrowdSec raw IP lists (`https://user:password@...`), work, and credentials and query strings are never shown in logs.
 
-Defaults: Spamhaus DROP for IPv4 and IPv6. Check each list's terms of use before enabling it.
+Defaults: Spamhaus DROP for IPv4 and IPv6 (silence), and the Vetter 7-day list (review). Check each list's terms of use before enabling it.
+
+The Status tab shows each list's size as addresses and ranges, for example "10,000 addresses (7,657 ranges)": neighbouring addresses are merged into one range, so the range count is lower, but every address is still covered.
+
+### The Vetter IP list
+
+[Vetter](https://vetter.sh) publishes free IP blocklists built from attacks on real servers and websites: login brute-forcing, CMS and plugin exploit scans, SSH and mail attacks. The lists are rebuilt every hour. The 7-day list (`https://vetter.sh/lists/vetter-all-7d.txt`) holds addresses seen attacking in the last 7 days, and is the default review list. Matching sign-ups go to the review queue, so staff decide. Once it has proven itself on your forum (few flagged sign-ups approved on the Sign-ups tab), you can move it to `vetter silence blocklist urls`. Setup guides for firewalls and servers, and the list terms, are at [vetter.sh](https://vetter.sh); docs and issues at [github.com/vetter-sh/vetter](https://github.com/vetter-sh/vetter).
 
 ### Using CrowdSec lists
 
@@ -244,7 +250,7 @@ On CrowdSec's free plan an integration may be downloaded **once every 24 hours**
 | StopForumSpam | `vetter_stopforumspam_silence_confidence` | 80 | Silence at or above this confidence |
 | IP lists | `vetter_blocklists_enabled` | off | Use IP lists |
 | IP lists | `vetter_silence_blocklist_urls` | Spamhaus DROP v4 + v6 | Silence-tier lists, downloaded daily |
-| IP lists | `vetter_review_blocklist_urls` | | Review-tier lists, downloaded daily |
+| IP lists | `vetter_review_blocklist_urls` | Vetter 7-day list | Review-tier lists, downloaded daily |
 | Reporting | `vetter_report_blocked_ips` | off | Report IPs that staff block to AbuseIPDB |
 | Reporting | `vetter_report_categories` | 10, 12 | AbuseIPDB category IDs for reports |
 | Reporting | `vetter_report_comment` | Forum spam account, blocked by staff. | Comment sent with reports |

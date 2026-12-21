@@ -206,7 +206,25 @@ export default class VetterStatus extends Component {
     return (this.status?.blocklists?.lists || []).map((l) => ({
       ...l,
       tierLabel: i18n(`admin.vetter.tier_${l.tier}`),
+      entriesLabel: this.entriesLabel(l),
+      isVetterList: /^https:\/\/vetter\.sh\//.test(l.url || ""),
     }));
+  }
+
+  // "10,000 addresses (7,657 ranges)" when neighbouring addresses were
+  // merged; otherwise just the count. Lists downloaded before 0.17.0 only
+  // know their range count.
+  entriesLabel(l) {
+    if (!l.entries) {
+      return "–";
+    }
+    if (!l.addresses || l.addresses === l.entries) {
+      return l.entries.toLocaleString();
+    }
+    return i18n("admin.vetter.status_page.entries_detail", {
+      addresses: l.addresses.toLocaleString(),
+      ranges: l.entries.toLocaleString(),
+    });
   }
 
   // What staff did with flagged sign-ups, plus advice on the thresholds.
@@ -539,9 +557,18 @@ export default class VetterStatus extends Component {
                 <tbody class="d-table__body">
                   {{#each this.lists as |l|}}
                     <tr class="d-table__row">
-                      <td class="d-table__cell vetter-url">{{l.url}}</td>
+                      <td class="d-table__cell vetter-url">
+                        {{l.url}}
+                        {{#if l.isVetterList}}
+                          <a
+                            href="https://vetter.sh"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >{{i18n "admin.vetter.status_page.about_list"}}</a>
+                        {{/if}}
+                      </td>
                       <td class="d-table__cell">{{l.tierLabel}}</td>
-                      <td class="d-table__cell">{{if l.entries l.entries "–"}}</td>
+                      <td class="d-table__cell">{{l.entriesLabel}}</td>
                       <td class="d-table__cell">
                         {{#if l.downloaded_at}}
                           {{dFormatDate l.downloaded_at leaveAgo="true"}}

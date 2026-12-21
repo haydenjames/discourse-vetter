@@ -37,13 +37,21 @@ module ::DiscourseVetter
         end
       end
 
+      if ip && Sources::VetterList.enabled?
+        vetter = Sources::VetterList.new
+        match = vetter.vet(ip)
+        sources["vetter"] = vetter.status
+        matches << match if match
+      end
+
       if Sources::StopForumSpam.enabled? && (ip || email.present?)
         sfs = Sources::StopForumSpam.new
         matches.concat(sfs.vet(ip: ip, email: email))
         sources["stopforumspam"] = sfs.status if sfs.status
       end
 
-      if ip && Sources::Blocklists.enabled?
+      if ip && Sources::Blocklists.enabled? &&
+           Sources::Blocklists.urls.any? { |url| !Sources::VetterList.vetter_url?(url) }
         lists = Sources::Blocklists.new
         match = lists.vet(ip)
         sources["blocklists"] = lists.status

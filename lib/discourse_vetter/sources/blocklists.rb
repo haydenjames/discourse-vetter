@@ -101,14 +101,15 @@ module ::DiscourseVetter
           validate_url!(url)
           body = download(url)
 
-          ranges = merge(parse(body))
+          parsed = parse(body)
+          ranges = merge(parsed)
           count = ranges[4].size + ranges[6].size
           version = SecureRandom.hex(8)
           Discourse.redis.multi do |tx|
             tx.setex(key(url), TTL, ranges.to_json)
             tx.setex(version_key(url), TTL, version)
           end
-          record_status(url, entries: count)
+          record_status(url, entries: count, addresses: parsed.size)
           count
         rescue RateLimitedError => e
           Rails.logger.warn(
@@ -116,7 +117,8 @@ module ::DiscourseVetter
           )
           record_status(
             url,
-            error: "rate limited by the list provider, next try after #{e.retry_at.utc.strftime("%Y-%m-%d %H:%M")} UTC",
+            error:
+              "rate limited by the list provider, next try after #{e.retry_at.utc.strftime("%Y-%m-%d %H:%M")} UTC",
             retry_at: e.retry_at,
           )
           nil
@@ -152,7 +154,7 @@ module ::DiscourseVetter
           nil
         end
 
-        def record_status(url, entries: nil, error: nil, retry_at: nil)
+        def record_status(url, entries: nil, addresses: nil, error: nil, retry_at: nil)
           now = Time.zone.now.iso8601
           data = status(url) || {}
           data["attempted_at"] = now
@@ -160,6 +162,7 @@ module ::DiscourseVetter
           data["retry_at"] = retry_at&.iso8601
           if error.nil?
             data["entries"] = entries
+            data["addresses"] = addresses
             data["downloaded_at"] = now
           end
           Discourse.redis.setex(status_key(url), 30.days.to_i, data.to_json)
@@ -318,6 +321,20 @@ module ::DiscourseVetter
           "#{key(url)}:version"
         end
 
+        # True if the IP is on the downloaded copy of this list.
+        def contains?(url, ip)
+          addr = IPAddr.new(ip.to_s)
+          addr = addr.native if addr.ipv6? && addr.ipv4_mapped?
+          ranges = ranges_for(url)&.dig(addr.ipv4? ? 4 : 6)
+          return false if ranges.blank?
+
+          value = addr.to_i
+          # Last range starting at or below the IP, then check its end.
+          idx = ranges.bsearch_index { |first, _| first > value }
+          candidate = idx.nil? ? ranges.last : (idx.zero? ? nil : ranges[idx - 1])
+          !!(candidate && value <= candidate[1])
+        end
+
         # Compact names for the Sign-ups tab: "Spamhaus" / "DROP", "CrowdSec" / "list".
         def label_for(url)
           host =
@@ -329,6 +346,7 @@ module ::DiscourseVetter
           return "Spamhaus" if host.include?("spamhaus")
           return "CrowdSec" if host.include?("crowdsec")
           return "FireHOL" if url.include?("firehol")
+          return "Vetter" if VetterList.vetter_url?(url)
           host.sub(/\Awww\./, "").presence || "IP list"
         end
 
@@ -347,22 +365,15 @@ module ::DiscourseVetter
       attr_reader :status
 
       # Returns a Match if the IP is on any downloaded list, nil otherwise.
+      # Vetter lists are checked separately by VetterList, which adds details.
       def vet(ip)
-        addr = IPAddr.new(ip)
-        addr = addr.native if addr.ipv6? && addr.ipv4_mapped?
-        family = addr.ipv4? ? 4 : 6
-        value = addr.to_i
+        IPAddr.new(ip) # raises on an invalid IP, before anything else
         @status = "failed"
-        loaded = self.class.lists.keys.any? { |url| self.class.ranges_for(url) }
+        lists = self.class.lists.reject { |url, _| VetterList.vetter_url?(url) }
+        loaded = lists.keys.any? { |url| self.class.ranges_for(url) }
 
-        self.class.lists.each do |url, tier|
-          ranges = self.class.ranges_for(url)&.dig(family)
-          next if ranges.blank?
-
-          # Last range starting at or below the IP, then check its end.
-          idx = ranges.bsearch_index { |first, _| first > value }
-          candidate = idx.nil? ? ranges.last : (idx.zero? ? nil : ranges[idx - 1])
-          next unless candidate && value <= candidate[1]
+        lists.each do |url, tier|
+          next unless self.class.contains?(url, ip)
 
           @status = "ok"
           return(

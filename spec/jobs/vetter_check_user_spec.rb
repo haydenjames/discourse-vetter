@@ -228,6 +228,8 @@ RSpec.describe Jobs::VetterCheckUser do
 
   describe "blocklists" do
     before do
+      # These tests use their own lists; 0.17.0 pre-fills the Vetter list.
+      SiteSetting.vetter_review_blocklist_urls = ""
       DiscourseVetter::Sources::Blocklists.clear_cache!
       SiteSetting.vetter_abuseipdb_api_key = ""
       SiteSetting.vetter_blocklists_enabled = true

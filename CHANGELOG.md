@@ -2,6 +2,18 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.17.0] - 2026-12-21
+
+### Added
+- **Vetter IP list as the default review list.** `vetter_review_blocklist_urls` now defaults to the free [Vetter](https://vetter.sh) 7-day list, addresses seen attacking real servers and websites in the last 7 days, rebuilt hourly. Matching sign-ups go to the review queue. Forums that never changed this setting get the list after updating (it is used only when IP lists are enabled); forums with their own review lists keep them unchanged.
+- **Addresses and ranges on the Status tab.** Each list shows how many addresses it holds and how many ranges they merge into, for example "10,000 addresses (7,657 ranges)", so the count matches what the list publisher states. Lists downloaded before this version show the range count until their next download.
+- **Vetter row in the sign-up details.** Vetter now has its own source and its own row, right after AbuseIPDB: "Listed: seen 3,682 times · bot, waf, wordpress · last seen 10h ago" or "Not listed". Listed-or-not comes from the downloaded list, so it works even if vetter.sh is unreachable; for a listed IP only, the public Vetter lookup adds the details (5-second timeout, cached for 6 hours, fails open). When the Vetter list catches a sign-up, the reason reads "Vetter: seen attacking (…)", and "Checked" shows "Vetter ✓". The IP pop-up has a Vetter line and link too.
+- The Vetter list on the Status tab links to its website, and the README has a section about it, with links to [vetter.sh](https://vetter.sh) and [github.com/vetter-sh/vetter](https://github.com/vetter-sh/vetter).
+
+### Changed
+- **Clearer source rows.** The AbuseIPDB, Vetter and StopForumSpam rows now say what the check found ("Score 0%, no reports", "Not listed", "IP listed 3 times, confidence 40%") and link to "See current status", since the result can change after sign-up.
+- The IP lists setting says that a sign-up IP found on the Vetter list is sent to vetter.sh for details, and that removing the Vetter URL stops it.
+
 ## [0.16.0] - 2026-12-18
 
 ### Changed

@@ -11,6 +11,8 @@ module ::DiscourseVetter
   # mentioned in AbuseIPDB reports.
   # reason names the rule that fired, e.g. "AbuseIPDB score 21% reached the
   # review threshold (20%)". Shown in the review note and on the Sign-ups tab.
+  # data holds structured details for the Sign-ups tab (Vetter: hits,
+  # categories, first and last seen).
   Match =
     Struct.new(
       :source,
@@ -21,6 +23,7 @@ module ::DiscourseVetter
       :link,
       :ip_related,
       :reason,
+      :data,
       keyword_init: true,
     ) do
       def silence?
@@ -41,6 +44,7 @@ module ::DiscourseVetter
           link: link,
           ip_related: ip_related != false,
           reason: reason,
+          data: data.presence,
         }.compact
       end
     end

@@ -43,6 +43,8 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
 
   describe "refresh and match" do
     before do
+      # These tests use their own lists; 0.17.0 pre-fills the Vetter list.
+      SiteSetting.vetter_review_blocklist_urls = ""
       SiteSetting.vetter_enabled = true
       SiteSetting.vetter_blocklists_enabled = true
       SiteSetting.vetter_silence_blocklist_urls = "https://user:secret@lists.example.com/raw"
@@ -159,6 +161,18 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
       expect(a_request(:get, "https://lists.example.com/raw")).to have_been_made.once
     end
 
+    it "records addresses and merged ranges separately" do
+      stub_request(:get, "https://lists.example.com/raw").to_return(
+        status: 200,
+        body: "198.51.100.10\n198.51.100.11\n198.51.100.12\n203.0.113.5\n",
+      )
+      url = described_class.urls.first
+      described_class.refresh_url!(url)
+      status = described_class.status(url)
+      expect(status["addresses"]).to eq(4)
+      expect(status["entries"]).to eq(2)
+    end
+
     it "never shows credentials in match details" do
       stub_request(:get, "https://lists.example.com/raw").to_return(
         status: 200,
@@ -218,6 +232,8 @@ RSpec.describe DiscourseVetter::Sources::Blocklists do
 
   describe "tiers" do
     before do
+      # These tests use their own lists; 0.17.0 pre-fills the Vetter list.
+      SiteSetting.vetter_review_blocklist_urls = ""
       SiteSetting.vetter_enabled = true
       SiteSetting.vetter_blocklists_enabled = true
       SiteSetting.vetter_silence_blocklist_urls = "https://lists.example.com/drop"

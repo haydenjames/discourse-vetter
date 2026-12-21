@@ -60,6 +60,13 @@
 
   .vetter-url {
     word-break: break-all;
+
+    a {
+      margin-left: 0.5em;
+      font-family: var(--font-family);
+      word-break: normal;
+      white-space: nowrap;
+    }
   }
 
   .vetter-when,
