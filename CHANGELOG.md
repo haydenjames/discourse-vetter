@@ -2,6 +2,12 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.17.3] - 2026-12-22
+
+### Changed
+- Shorter description for the IP lists setting.
+- README: Privacy section and privacy policy text cover every service the plugin can contact.
+
 ## [0.17.2] - 2026-12-22
 
 ### Changed
