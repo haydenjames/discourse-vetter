@@ -2,6 +2,12 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.17.1] - 2026-12-22
+
+### Changed
+- **Clearer IP list setting description.** The review list setting now says what the default Vetter list holds (the 10,000 strongest attackers seen in the last 7 days, updated hourly), links to all Vetter lists, and gives FireHOL Level 1 as an example of another list.
+- README: simpler blocklist section, with a short guide to adding other lists and how lists that need a login or limit downloads are handled.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added
