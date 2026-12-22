@@ -207,8 +207,20 @@ export default class VetterStatus extends Component {
       ...l,
       tierLabel: i18n(`admin.vetter.tier_${l.tier}`),
       entriesLabel: this.entriesLabel(l),
-      isVetterList: /^https:\/\/vetter\.sh\//.test(l.url || ""),
+      aboutUrl: this.aboutUrl(l.url || ""),
     }));
+  }
+
+  // Info page for the default lists (Vetter and Spamhaus DROP); none for
+  // other lists, since we don't know where their page is.
+  aboutUrl(url) {
+    if (/^https:\/\/vetter\.sh\//.test(url)) {
+      return "https://vetter.sh";
+    }
+    if (/^https:\/\/(www\.)?spamhaus\.org\/drop\//.test(url)) {
+      return "https://www.spamhaus.org/blocklists/do-not-route-or-peer/";
+    }
+    return null;
   }
 
   // "10,000 addresses (7,657 ranges)" when neighbouring addresses were
@@ -559,9 +571,9 @@ export default class VetterStatus extends Component {
                     <tr class="d-table__row">
                       <td class="d-table__cell vetter-url">
                         {{l.url}}
-                        {{#if l.isVetterList}}
+                        {{#if l.aboutUrl}}
                           <a
-                            href="https://vetter.sh"
+                            href={{l.aboutUrl}}
                             target="_blank"
                             rel="noopener noreferrer"
                           >{{i18n "admin.vetter.status_page.about_list"}}</a>

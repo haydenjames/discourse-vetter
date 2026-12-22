@@ -2,6 +2,11 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.17.2] - 2026-12-22
+
+### Changed
+- Status tab: the default Spamhaus DROP lists now have an "About this list" link too, like the Vetter list.
+
 ## [0.17.1] - 2026-12-22
 
 ### Changed
