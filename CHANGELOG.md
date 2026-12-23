@@ -5,7 +5,7 @@ All notable changes to discourse-vetter. Versions follow [Semantic Versioning](h
 ## [0.17.4] - 2026-12-23
 
 ### Changed
-- Sign-ups tab: the AbuseIPDB score link now ends with an external-link icon instead of "↗", which next to a percentage could be read as a trend arrow. Thanks to Bart (bartv on Meta) for reporting it.
+- Sign-ups tab: the AbuseIPDB score link now ends with an external-link icon instead of "↗", which next to a percentage could be read as a trend arrow. Thanks to Bart (bartv on Meta) for [reporting it](https://meta.discourse.org/t/discourse-vetter-vet-new-sign-ups-against-abuseipdb-stopforumspam-and-ip-blocklists/420019/21).
 
 ## [0.17.3] - 2026-12-22
 
