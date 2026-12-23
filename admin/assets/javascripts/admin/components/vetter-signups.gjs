@@ -13,6 +13,7 @@ import getURL from "discourse/lib/get-url";
 import { clipboardCopy } from "discourse/lib/utilities";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
+import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
 const FILTERS = ["all", "flagged", "review", "silence", "waiting"];
@@ -715,7 +716,8 @@ export default class VetterSignups extends Component {
                               item.reportsLine
                               (i18n "admin.vetter.signups_page.open_abuseipdb")
                             }}
-                          >{{item.abuseipdb_score}}% ↗</a>
+                          >{{item.abuseipdb_score}}%
+                            {{dIcon "up-right-from-square"}}</a>
                         {{else}}
                           <span
                             class="vetter-score {{item.scoreClass}}"
