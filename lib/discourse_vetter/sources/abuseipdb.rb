@@ -98,7 +98,7 @@ module ::DiscourseVetter
             end,
           link: "abuseipdb",
           ip_related: true,
-          reason: "AbuseIPDB score #{result.score}% reached the #{tier} threshold (#{threshold}%)",
+          reason: "AbuseIPDB #{result.score}% (#{tier} at #{threshold}%)",
           detail:
             "score #{result.score}%, #{result.total_reports} reports" \
               "#{result.usage_type.present? ? ", #{result.usage_type}" : ""}" \

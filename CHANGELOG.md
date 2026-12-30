@@ -2,6 +2,12 @@
 
 All notable changes to discourse-vetter. Versions follow [Semantic Versioning](https://semver.org/): the version in `plugin.rb` matches the git tag.
 
+## [0.17.5] - 2026-12-30
+
+### Changed
+- Sign-ups tab: shorter detail rows that fit on one line. StopForumSpam shows the email and IP results in one row, the AbuseIPDB row lists score, reports and categories on one line, and links read "Live status".
+- Shorter reasons in the Sign-ups tab, review notes and staff log, e.g. "AbuseIPDB 100% (silence at 80%)".
+
 ## [0.17.4] - 2026-12-23
 
 ### Changed

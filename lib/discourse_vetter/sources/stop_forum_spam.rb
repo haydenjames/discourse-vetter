@@ -109,7 +109,7 @@ module ::DiscourseVetter
             link: key == "ip" ? "sfs_ip" : nil,
             ip_related: key == "ip",
             reason:
-              "StopForumSpam #{label} confidence #{confidence.round}% reached the #{tier} threshold (#{threshold.to_f.round}%)",
+              "SFS #{label} #{confidence.round}% (#{tier} at #{threshold.to_f.round}%)",
             detail:
               "#{label} listed #{entry["frequency"].to_i} times, confidence #{confidence.round}%" \
                 "#{entry["lastseen"].present? ? ", last seen #{entry["lastseen"]}" : ""}",

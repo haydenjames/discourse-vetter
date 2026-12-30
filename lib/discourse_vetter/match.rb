@@ -9,8 +9,8 @@ module ::DiscourseVetter
   # link is "abuseipdb" or "sfs_ip" when there is a public page for the IP.
   # ip_related is false for matches about the email address, which are never
   # mentioned in AbuseIPDB reports.
-  # reason names the rule that fired, e.g. "AbuseIPDB score 21% reached the
-  # review threshold (20%)". Shown in the review note and on the Sign-ups tab.
+  # reason names the rule that fired, e.g. "AbuseIPDB 21% (review at 20%)".
+  # Shown in the review note and on the Sign-ups tab.
   # data holds structured details for the Sign-ups tab (Vetter: hits,
   # categories, first and last seen).
   Match =

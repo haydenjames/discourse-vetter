@@ -227,8 +227,8 @@ RSpec.describe Jobs::VetterCheckUser do
       notes = reviewable.reviewable_notes.pluck(:content)
       expect(notes.size).to eq(1)
       expect(notes.first).to start_with(
-        "Vetter: Sent to review: AbuseIPDB score 40% reached the review threshold " \
-          "(#{SiteSetting.vetter_abuseipdb_review_score}%). · " \
+        "Vetter: Sent to review: AbuseIPDB 40% " \
+          "(review at #{SiteSetting.vetter_abuseipdb_review_score}%). · " \
           "AbuseIPDB 40% from 1 reports (Web Spam, Brute-Force, Web App Attack)",
       )
       expect(notes.first.scan("AbuseIPDB 40% from").size).to eq(1)
@@ -257,8 +257,7 @@ RSpec.describe Jobs::VetterCheckUser do
 
       note = ReviewableUser.find_by(target: user).reviewable_notes.pick(:content)
       expect(note).to start_with(
-        "Vetter: Silenced and sent to review: AbuseIPDB score 90% reached the silence " \
-          "threshold (80%).",
+        "Vetter: Silenced and sent to review: AbuseIPDB 90% (silence at 80%).",
       )
     end
 

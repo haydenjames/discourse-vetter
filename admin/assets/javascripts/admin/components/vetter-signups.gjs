@@ -52,8 +52,24 @@ export function networkTag(usageType) {
 
 // "Data Center/Web Hosting/Transit", "Vultr Holdings LLC", "US"
 // → "Data Center · Vultr Holdings LLC · US"
+// StopForumSpam results, also from records saved before findings had a source.
+const isSfs = (f) => f.source === "StopForumSpam" || /^SFS /.test(f.label || "");
+
 export function networkLabel(c) {
-  return [c.usage_type?.split("/")[0], c.isp, c.country_code]
+  let isp = c.isp;
+  if (isp && c.country_code) {
+    try {
+      const name = new Intl.DisplayNames(["en"], { type: "region" }).of(
+        c.country_code
+      );
+      if (name && isp.endsWith(`, ${name}`)) {
+        isp = isp.slice(0, -(name.length + 2));
+      }
+    } catch {
+      // unknown code: keep the ISP name as it is
+    }
+  }
+  return [c.usage_type?.split("/")[0], isp, c.country_code]
     .filter(Boolean)
     .join(" · ");
 }
@@ -162,7 +178,7 @@ export function legacyFinding(text) {
   } else if (short.length > 40) {
     short = `${short.slice(0, 39)}…`;
   }
-  return { label, tier, short, detail, link };
+  return { source, label, tier, short, detail, link };
 }
 
 // Source names and check results for the "Checked" line, e.g.
@@ -206,7 +222,7 @@ function reasonLine(findings) {
   if (!reasons.length) {
     return null;
   }
-  const text = reasons.join("; ");
+  const text = reasons.join(" · ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -350,10 +366,13 @@ export default class VetterSignups extends Component {
       reportsLine: this.reportsLine(c),
       chips: findings.slice(0, MAX_CHIPS),
       hiddenChips: Math.max(0, findings.length - MAX_CHIPS),
-      // AbuseIPDB, Vetter and the StopForumSpam IP result have rows of their own.
+      abuseLine: this.abuseLine(c),
+      // AbuseIPDB, Vetter and StopForumSpam (email and IP) have rows of their own.
       detailFindings: findings.filter(
         (f) =>
-          f.label !== "AbuseIPDB" && f.source !== "Vetter" && f.link !== "sfs_ip"
+          f.label !== "AbuseIPDB" &&
+          f.source !== "Vetter" &&
+          !isSfs(f)
       ),
       reasonLine: reasonLine(findings),
       isExpanded: this.expanded.has(c.id),
@@ -390,37 +409,63 @@ export default class VetterSignups extends Component {
         parts.push(t("vetter_last_seen", { ago }));
       }
       return parts.length
-        ? `${t("listed")}: ${parts.join(" · ")}.`
-        : `${t("listed")}.`;
+        ? `${t("listed")}: ${parts.join(" · ")}`
+        : t("listed");
     }
     const status = c.sources?.vetter;
     if (!status) {
       return null;
     }
     if (status === "no_data") {
-      return `${statusText(status)}.`;
+      return statusText(status);
     }
     if (status === "failed") {
-      return `${t("check_failed")}.`;
+      return t("check_failed");
     }
-    return `${t("not_listed")}.`;
+    return t("not_listed");
   }
 
-  // "IP listed 3 times, confidence 40%, …" or "Not listed". null for older
+  // One line for StopForumSpam, email and IP together:
+  // "Email listed 3×, 40%, last seen 1d ago · IP not listed". null for older
   // checks that don't record whether StopForumSpam was asked about the IP.
   sfsLine(c, findings) {
-    const f = findings.find((x) => x.link === "sfs_ip");
-    if (f) {
-      return `${f.detail}.`;
-    }
+    const t = (key) => i18n(`admin.vetter.signups_page.${key}`);
+    const short = (f) => {
+      const m = (f.detail || "").match(
+        /^(\w+) listed (\d+) times, confidence (\d+)%(?:, last seen (.+))?/
+      );
+      if (!m) {
+        return f.detail;
+      }
+      const what = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+      const ago = m[4] ? shortAgo(m[4].replace(" ", "T") + "Z") : null;
+      return `${what} listed ${m[2]}×, ${m[3]}%${ago ? `, last seen ${ago}` : ""}`;
+    };
+    const parts = findings
+      .filter((x) => isSfs(x) && x.link !== "sfs_ip")
+      .map(short);
+    const ipFinding = findings.find((x) => x.link === "sfs_ip");
     const status = c.sources?.stopforumspam;
-    if (status === "ok" || status === "cached") {
-      return `${i18n("admin.vetter.signups_page.not_listed")}.`;
+    if (ipFinding) {
+      parts.push(short(ipFinding));
+    } else if (status === "ok" || status === "cached") {
+      parts.push(parts.length ? t("ip_not_listed") : t("not_listed"));
+    } else if (status === "failed") {
+      parts.push(t("check_failed"));
     }
-    if (status === "failed") {
-      return `${i18n("admin.vetter.signups_page.check_failed")}.`;
-    }
-    return null;
+    return parts.length ? parts.join(" · ") : null;
+  }
+
+  // "100%, 51 reports, last 1d ago · Web App Attack, Brute-Force"
+  abuseLine(c) {
+    const score = i18n("admin.vetter.signups_page.abuseipdb_detail", {
+      score: c.abuseipdb_score,
+    });
+    const reports = this.reportsLine(c);
+    const head = reports ? `${score}, ${reports}` : score;
+    return c.abuseipdb_categories
+      ? `${head} · ${c.abuseipdb_categories}`
+      : head;
   }
 
   reportsLine(c) {
@@ -868,16 +913,9 @@ export default class VetterSignups extends Component {
                           {{#if item.hasScore}}
                             <dt>AbuseIPDB</dt>
                             <dd>
-                              {{i18n
-                                "admin.vetter.signups_page.abuseipdb_detail"
-                                score=item.abuseipdb_score
-                              }}{{#if item.reportsLine}},
-                                {{item.reportsLine}}{{/if}}.
-                              {{#if item.abuseipdb_categories}}
-                                {{i18n "admin.vetter.signups_page.categories"}}
-                                {{item.abuseipdb_categories}}.
-                              {{/if}}
+                              {{item.abuseLine}}
                               {{#if item.abuseipdbUrl}}
+                                ·
                                 <a
                                   href={{item.abuseipdbUrl}}
                                   target="_blank"
@@ -893,6 +931,7 @@ export default class VetterSignups extends Component {
                             <dt>Vetter</dt>
                             <dd>{{item.vetterLine}}
                               {{#if item.vetterUrl}}
+                                ·
                                 <a
                                   href={{item.vetterUrl}}
                                   target="_blank"
@@ -924,7 +963,7 @@ export default class VetterSignups extends Component {
                           {{/if}}
                           {{#if item.sfsUrl}}
                             <dt>StopForumSpam</dt>
-                            <dd>{{#if item.sfsLine}}{{item.sfsLine}} {{/if}}<a
+                            <dd>{{#if item.sfsLine}}{{item.sfsLine}} · {{/if}}<a
                                 href={{item.sfsUrl}}
                                 target="_blank"
                                 rel="noopener noreferrer"
